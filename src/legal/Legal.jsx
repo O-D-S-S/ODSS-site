@@ -165,6 +165,9 @@ function Install() {
       <p>
         ODSS runs from Google Sheets and uses Stellar Testnet for safe testing. Testnet XLM and USDC have no real-world value.
       </p>
+      <p>
+        <a className="btn btn-secondary" href="https://github.com/O-D-S-S/apps-script" target="_blank" rel="noreferrer">View Apps Script source on GitHub</a>
+      </p>
 
       <h2>1. Add the add-on</h2>
       <ol>
