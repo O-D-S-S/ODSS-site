@@ -63,6 +63,7 @@ export default function Home() {
           <nav className="topnav" aria-label="Main">
             <a href="#how">How it works</a>
             <a href="#features">Features</a>
+            <a href="/install">Install</a>
             <a href="/support">Support</a>
           </nav>
         </div>
@@ -80,6 +81,28 @@ export default function Home() {
             </div>
           </div>
           <ProductShot />
+        </section>
+
+        <section className="wrap section demo" id="demo" aria-labelledby="demo-title">
+          <div className="demo-head">
+            <div>
+              <p className="eyebrow">Watch the workflow</p>
+              <h2 id="demo-title">From highlighted rows to a confirmed payment.</h2>
+              <p className="muted demo-copy">
+                See how ODSS opens beside your sheet, checks the selected rows, and leaves the final signing decision in your wallet.
+              </p>
+            </div>
+            <div className="demo-links">
+              <a className="btn btn-secondary" href="/install">Post-install tips</a>
+              <a className="btn btn-ghost" href="/support">Contact support</a>
+            </div>
+          </div>
+          <div className="demo-video">
+            <video controls preload="metadata" playsInline aria-label="ODSS Google Sheets payroll workflow demonstration">
+              <source src="/media/odss-demo.mp4" type="video/mp4" />
+              Your browser does not support the video element.
+            </video>
+          </div>
         </section>
 
         <section className="wrap section" id="how" aria-labelledby="how-title">
@@ -113,7 +136,10 @@ export default function Home() {
               <h2>Open it from Extensions → ODSS.</h2>
               <p>Works with Freighter, xBull, LOBSTR, Albedo and other Stellar wallets.</p>
             </div>
-            <a className="btn band-btn" href="/support">Read the guide</a>
+            <div className="band-actions">
+              <a className="btn band-btn" href="/install">Post-install guide</a>
+              <a className="band-support" href="/support">Need help?</a>
+            </div>
           </div>
         </section>
       </main>

@@ -16,6 +16,16 @@
 .hero-cta { display: flex; gap: var(--s3); margin-top: var(--s6); flex-wrap: wrap; }
 .hero-cta .btn { height: 44px; padding: 0 var(--s5); }
 
+/* demo */
+.demo { padding-top: var(--s8); }
+.demo-head { display: flex; align-items: end; justify-content: space-between; gap: var(--s5); margin-bottom: var(--s5); }
+.eyebrow { color: var(--ink-3); font-size: var(--t-sm); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: var(--s2); }
+.demo-head h2 { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -0.025em; }
+.demo-copy { max-width: 620px; margin-top: var(--s2); }
+.demo-links { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; justify-content: flex-end; }
+.demo-video { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: #111; box-shadow: 0 24px 48px -24px rgba(0,0,0,.22); }
+.demo-video video { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 708; background: #111; }
+
 /* product visual: a payroll sheet with the ODSS sidebar */
 .shot { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 24px 48px -24px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.04); overflow: hidden; font-size: 12px; }
 .shot-bar { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--s3); border-bottom: 1px solid var(--line); background: var(--canvas); }
@@ -53,8 +63,10 @@
 .band { display: flex; align-items: center; justify-content: space-between; gap: var(--s5); flex-wrap: wrap; background: #111; color: #fff; border-radius: var(--r-lg); padding: var(--s6) var(--s6); }
 .band h2 { color: #fff; font-size: var(--t-xl); font-weight: 600; }
 .band p { color: #cfcfcf; margin-top: var(--s1); }
+.band-actions { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
 .band-btn { background: #fff; color: #111; height: 44px; padding: 0 var(--s5); }
 .band-btn:hover { background: #ececec; }
+.band-support { color: #fff; font-size: var(--t-sm); }
 
 .footer { margin-top: var(--s8); padding-top: var(--s5); padding-bottom: var(--s6); border-top: 1px solid var(--line); }
 
@@ -62,6 +74,8 @@
   .hero { grid-template-columns: 1fr; padding-top: var(--s7); padding-bottom: var(--s6); gap: var(--s6); }
   .hero h1 { font-size: 36px; }
   .steps, .features { grid-template-columns: 1fr; }
+  .demo-head { align-items: start; flex-direction: column; }
+  .demo-links { justify-content: flex-start; }
 }
 @media (max-width: 560px) {
   .topnav a:not(:last-child) { display: none; }

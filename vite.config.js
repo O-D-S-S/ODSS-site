@@ -12,6 +12,6 @@ export default defineConfig({
   preview: { host: "127.0.0.1", port: 4173, strictPort: true },
   build: {
     outDir: "dist",
-    rollupOptions: { input: { index: "index.html", sign: "sign.html", privacy: "privacy.html", terms: "terms.html", support: "support.html" } },
+    rollupOptions: { input: { index: "index.html", sign: "sign.html", privacy: "privacy.html", terms: "terms.html", support: "support.html", install: "install.html" } },
   },
 });
