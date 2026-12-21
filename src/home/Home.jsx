@@ -1,26 +1,58 @@
 import { Brand, NetworkPill } from "../ui/ui.jsx";
-
-const FEATURES = [
-  {
-    title: "Pay from your wallet",
-    body: "Highlight up to 100 rows and send every payment in one Stellar transaction. All of them land, or none do.",
-  },
-  {
-    title: "Or from your own vault",
-    body: "Each wallet gets its own on-chain payroll vault. Fund it once, then pay up to 200 rows, 50 per approval.",
-  },
-  {
-    title: "You keep the keys",
-    body: "ODSS never holds funds or keys. Every payment is shown in full and approved in your own wallet.",
-  },
-];
+import UsdcLogo from "../ui/UsdcLogo.jsx";
+import { FooterLinks } from "../legal/Legal.jsx";
 
 const STEPS = [
-  ["Open ODSS in your sheet", "Extensions → ODSS opens the sidebar next to your payroll sheet."],
-  ["Connect your wallet", "A small ODSS window opens where you pick Freighter, xBull, LOBSTR, Albedo or another Stellar wallet."],
-  ["Highlight and review", "Select the rows with name, wallet address and amount. ODSS checks every address and your balance."],
-  ["Approve and pay", "Approve in your wallet. Each paid row gets a link to its transaction."],
+  ["Highlight the rows", "Name, wallet address and amount. ODSS reads only the rows you select."],
+  ["Review", "Every address, amount and your balance is checked before anything is sent."],
+  ["Approve once", "Sign in your own Stellar wallet. Each paid row gets a link to its transaction."],
 ];
+
+const FEATURES = [
+  ["One transaction", "Up to 100 people paid from your wallet at once. All payments land, or none do."],
+  ["Your own payroll vault", "Fund it once, then pay up to 200 rows, 50 per approval. Only your wallet controls it."],
+  ["Non-custodial", "ODSS never sees your keys or holds your funds. You approve every payment."],
+];
+
+const ROWS = [
+  ["Ada Lovelace", "GAHY…ARVU", "1,200.00", true],
+  ["Grace Hopper", "GAQ6…BGH2", "1,450.00", true],
+  ["Alan Turing", "GBX3…7QKD", "980.00", true],
+  ["Katherine Johnson", "GDL2…M4PA", "1,100.00", false],
+  ["Hedy Lamarr", "GCQ8…ZT3N", "1,050.00", false],
+  ["Margaret Hamilton", "GBW5…K2XE", "1,320.00", false],
+  ["Dorothy Vaughan", "GA7R…P9LC", "990.00", false],
+];
+
+function ProductShot() {
+  return (
+    <div className="shot" aria-label="ODSS sidebar next to a payroll sheet" role="img">
+      <div className="shot-bar"><span /><span /><span /><em>Payroll · Google Sheets</em></div>
+      <div className="shot-body">
+        <table className="shot-sheet">
+          <thead><tr><th>Name</th><th>Wallet address</th><th className="num">Amount</th></tr></thead>
+          <tbody>
+            {ROWS.map(([n, a, v, sel]) => (
+              <tr key={n} className={sel ? "sel" : ""}><td>{n}</td><td className="mono">{a}</td><td className="num">{v}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <aside className="shot-side">
+          <div className="shot-name">ODSS</div>
+          <div className="shot-card">
+            <span>Wallet</span>
+            <span className="mono">GASB…B5AW</span>
+            <strong><UsdcLogo size={18} /> 12,480.00</strong>
+          </div>
+          <div className="shot-label">Pay</div>
+          <div className="shot-seg"><span>Vault</span><span className="on">Wallet</span></div>
+          <div className="shot-btn">Pay 3,630 USDC</div>
+          <div className="shot-foot">Stellar Testnet</div>
+        </aside>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
@@ -28,50 +60,67 @@ export default function Home() {
       <header className="topbar">
         <div className="wrap topbar-inner">
           <Brand />
-          <NetworkPill />
+          <nav className="topnav" aria-label="Main">
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+            <a href="/support">Support</a>
+          </nav>
         </div>
       </header>
 
       <main>
-        <section className="wrap"><div className="hero">
-          <p className="eyebrow">Google Sheets add-on · USDC on Stellar</p>
-          <h1>Run payroll from the spreadsheet you already use.</h1>
-          <p className="lead">
-            Highlight the rows, review the totals, approve once in your wallet. ODSS turns your sheet into
-            a single, verifiable USDC payout on the Stellar network.
-          </p>
-          <div className="hero-note">
-            <span className="hint">Open it from <b>Extensions → ODSS</b> in Google Sheets. This site hosts the secure signing window the add-on opens.</span>
+        <section className="wrap hero">
+          <div className="hero-copy">
+            <NetworkPill />
+            <h1>Payroll in USDC, straight from Google Sheets.</h1>
+            <p className="lead">Highlight the rows, review, and pay everyone in one Stellar transaction.</p>
+            <div className="hero-cta">
+              <a className="btn btn-primary" href="#how">See how it works</a>
+              <a className="btn btn-secondary" href="/support">Get started</a>
+            </div>
           </div>
-        </div></section>
-
-        <section className="wrap features" aria-label="Features">
-          {FEATURES.map((f) => (
-            <article key={f.title} className="card feature">
-              <h3>{f.title}</h3>
-              <p className="muted">{f.body}</p>
-            </article>
-          ))}
+          <ProductShot />
         </section>
 
-        <section className="wrap how" aria-labelledby="how-title">
+        <section className="wrap section" id="how" aria-labelledby="how-title">
           <h2 id="how-title">How it works</h2>
           <ol className="steps">
             {STEPS.map(([t, b], i) => (
               <li key={t}>
-                <span className="step-n" aria-hidden="true">{i + 1}</span>
-                <div>
-                  <h3>{t}</h3>
-                  <p className="muted">{b}</p>
-                </div>
+                <span className="step-n">{i + 1}</span>
+                <h3>{t}</h3>
+                <p className="muted">{b}</p>
               </li>
             ))}
           </ol>
         </section>
+
+        <section className="wrap section" id="features" aria-labelledby="features-title">
+          <h2 id="features-title">Built for payroll</h2>
+          <div className="features">
+            {FEATURES.map(([t, b]) => (
+              <article key={t} className="feature">
+                <h3>{t}</h3>
+                <p className="muted">{b}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="wrap section">
+          <div className="band">
+            <div>
+              <h2>Open it from Extensions → ODSS.</h2>
+              <p>Works with Freighter, xBull, LOBSTR, Albedo and other Stellar wallets.</p>
+            </div>
+            <a className="btn band-btn" href="/support">Read the guide</a>
+          </div>
+        </section>
       </main>
 
       <footer className="wrap footer">
-        <span className="hint">ODSS runs on Stellar Testnet. Payments use test USDC and have no real value.</span>
+        <span className="hint">© 2026 ODSS · Runs on Stellar Testnet. Test USDC has no real value.</span>
+        <FooterLinks />
       </footer>
     </div>
   );
