@@ -195,7 +195,7 @@ function Install() {
 
       <h2>Install from source</h2>
       <p>
-        If you are using the Apps Script files from the ODSS repository instead of the Marketplace listing, create a new Apps Script project, copy in <code>Code.js</code>, <code>Sidebar.html</code>, and <code>appsscript.json</code>, then save the project. Open a Google Sheet and use <b>Extensions → ODSS → Open ODSS payroll</b>.
+        If you are using the Apps Script files from the <a href="https://github.com/O-D-S-S/apps-script" target="_blank" rel="noreferrer">ODSS Apps Script repository</a> instead of the Marketplace listing, create a new Apps Script project, copy in <code>Code.js</code>, <code>Sidebar.html</code>, and <code>appsscript.json</code>, then save the project. Open a Google Sheet and use <b>Extensions → ODSS → Open ODSS payroll</b>.
       </p>
       <p>
         Keep <code>ODSS_SITE_URL</code> pointed at <a href="https://odss.beaconmcu.space" target="_blank" rel="noreferrer">odss.beaconmcu.space</a>. For a public Marketplace release, use a standard Google Cloud project and complete OAuth verification first.
