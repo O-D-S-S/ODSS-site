@@ -3,6 +3,7 @@
 export function Brand() {
   return (
     <a className="brand" href="/" aria-label="ODSS home">
+      <img src="/icon-128.png" alt="" width="28" height="28" />
       ODSS
     </a>
   );
