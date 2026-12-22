@@ -1,4 +1,4 @@
-@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/vendor/inter.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2"); }
 
 /* ODSS design system: one type scale, a restrained palette, an 8px spacing grid.
    The Google Sheets sidebar (apps-script/Sidebar.html) copies these tokens in its own <style>. */

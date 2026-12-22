@@ -1,5 +1,5 @@
 node_modules/
 .vercel/
 dist/
-public/vendor/
 scripts/testnet-accounts.json
+.env
