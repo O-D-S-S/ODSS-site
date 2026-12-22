@@ -1,3 +1,4 @@
+import ExplainerVideo from "../ui/ExplainerVideo.tsx";
 import PayrollDemo from "../ui/PayrollDemo.tsx";
 import PhoneApproval from "../ui/PhoneApproval.tsx";
 import { Brand, FooterLinks, NetworkPill } from "../ui/ui.tsx";
@@ -71,6 +72,8 @@ export default function Home() {
             ))}
           </ol>
         </section>
+
+        <ExplainerVideo />
 
         <section className="wrap section split" id="features" aria-labelledby="features-title">
           <div className="split-head">
