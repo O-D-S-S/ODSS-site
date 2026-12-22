@@ -23,6 +23,29 @@ const metadata = {
 };
 
 let started: WalletConnectModule | undefined;
+let listening = false;
+let pairing = false; // while the QR code is wanted
+let unopened: Promise<string> | null = null; // a connection attempt whose QR code never appeared, reused by the next try
+let relayError = ""; // the last thing WalletConnect's server complained about
+
+const CONNECT_LIMIT = 25_000;
+const refused = () => /unauthori[sz]ed|not allowed|3000/i.test(relayError);
+
+class Unreachable extends Error {}
+
+function unreachable(): Unreachable {
+  if (refused()) return new Unreachable("WalletConnect refused this sidebar. In the WalletConnect dashboard, add this to the allowed domains: " + location.origin + " (changes take about 15 minutes)");
+  return new Unreachable("Could not reach WalletConnect. Check your connection, turn off any ad blocker or VPN for this page, and make sure the WalletConnect dashboard allows " + location.origin + "." + (relayError ? " (" + relayError + ")" : ""));
+}
+
+/** Waits until `ready`, and gives up with a clear message when WalletConnect refuses or takes too long. */
+async function waitFor(ready: () => boolean, signal: AbortSignal): Promise<void> {
+  for (let waited = 0; !ready(); waited += 250) {
+    stopIfCancelled(signal);
+    if (refused() || waited >= CONNECT_LIMIT) throw unreachable();
+    await sleep(250);
+  }
+}
 
 async function start(): Promise<WalletConnectModule> {
   if (!started) {
@@ -44,8 +67,18 @@ async function start(): Promise<WalletConnectModule> {
   }
   // The module connects to WalletConnect in the background and reports failures nowhere, so wait for it here.
   for (let waited = 0; !(await started.isAvailable()); waited += 250) {
-    if (waited >= 20_000) throw new Error("Could not reach WalletConnect. Check your connection, then close and reopen this sidebar.");
+    if (waited >= CONNECT_LIMIT) throw new Error("WalletConnect did not start. Close and reopen this sidebar, then try again.");
     await sleep(250);
+  }
+  if (!listening) {
+    listening = true;
+    const wc = started;
+    wc.signClient.core.relayer.on("relayer_error", (err: unknown) => (relayError = errorText(err)));
+    wc.signClient.core.relayer.on("relayer_connect", () => (relayError = ""));
+    // A slow attempt can open its QR code after we gave up on it.
+    wc.modal.subscribeState(({ open }) => {
+      if (open && !pairing) void wc.modal.close();
+    });
   }
   return started;
 }
@@ -66,8 +99,11 @@ const endSession = (wc: WalletConnectModule, s: Session) =>
   wc.signClient.disconnect({ topic: s.topic, reason: { code: 6000, message: "Disconnected in ODSS" } }).catch(() => {});
 
 /** Shows the QR code and resolves to the address the phone approved. Closing the QR window cancels. */
-async function pair(wc: WalletConnectModule, signal: AbortSignal): Promise<string> {
+async function pair(wc: WalletConnectModule, signal: AbortSignal, onQr: () => void): Promise<string> {
   stopIfCancelled(signal);
+  relayError = "";
+  pairing = true;
+  let shown = false;
   let stop = () => {};
   const closed = new Promise<never>((_, reject) => {
     const cancel = () => reject(new Cancelled("Not connected."));
@@ -76,6 +112,10 @@ async function pair(wc: WalletConnectModule, signal: AbortSignal): Promise<strin
       // The kit also closes the window itself right after an approval, so give that a moment to arrive.
       if (wasOpen && !open) setTimeout(cancel, 1500);
       wasOpen = open;
+      if (!open || shown) return;
+      shown = true;
+      unopened = null;
+      onQr();
     });
     signal.addEventListener("abort", cancel);
     stop = () => {
@@ -84,21 +124,30 @@ async function pair(wc: WalletConnectModule, signal: AbortSignal): Promise<strin
     };
   });
   try {
-    const { address } = await Promise.race([wc.getAddress(), closed]);
-    return address;
+    unopened ??= wc.getAddress().then(({ address }) => address).finally(() => (unopened = null));
+    const approved = unopened;
+    approved.catch(() => {}); // it may fail after we stopped waiting
+    await Promise.race([waitFor(() => shown, signal), approved, closed]);
+    return await Promise.race([approved, closed]);
   } catch (err) {
-    if (err instanceof Cancelled) throw err;
+    if (err instanceof Cancelled || err instanceof Unreachable) throw err;
+    if (!shown) {
+      relayError ||= errorText(err);
+      throw unreachable();
+    }
     throw new Error("Wallet not connected: " + errorText(err));
   } finally {
+    pairing = false;
+    if (refused()) unopened = null; // that attempt can't recover
     stop();
-    void wc.modal.close();
+    await wc.modal.close(); // finish closing before another attempt can open its own
   }
 }
 
-export async function connectWallet(signal: AbortSignal): Promise<string> {
+export async function connectWallet(signal: AbortSignal, onQr: () => void): Promise<string> {
   const wc = await start();
   const before = await liveSessions(wc);
-  const address = await pair(wc, signal);
+  const address = await pair(wc, signal, onQr);
   await Promise.all(before.map((s) => endSession(wc, s)));
   await liveSessions(wc);
   if (!hasSession(address)) throw new Error("The wallet did not connect on Testnet. Switch it to Testnet and try again.");
@@ -106,11 +155,11 @@ export async function connectWallet(signal: AbortSignal): Promise<string> {
 }
 
 /** Makes sure the phone is still connected for `address`, showing the QR code again if it isn't. */
-export async function ensureConnected(address: string, signal: AbortSignal): Promise<void> {
+export async function ensureConnected(address: string, signal: AbortSignal, onQr: () => void): Promise<void> {
   const wc = await start();
   await liveSessions(wc);
   if (hasSession(address)) return;
-  const got = await pair(wc, signal);
+  const got = await pair(wc, signal, onQr);
   await liveSessions(wc);
   if (got !== address && !hasSession(address)) throw new Error("That is a different wallet. Connect the one shown above, or use Change wallet.");
 }
@@ -118,7 +167,12 @@ export async function ensureConnected(address: string, signal: AbortSignal): Pro
 /** Asks the phone to sign. Nothing is sent to Stellar here, so cancelling is always safe. */
 export async function signWithWallet(xdr: string, address: string, signal: AbortSignal): Promise<string> {
   const wc = await start();
-  stopIfCancelled(signal);
+  const relayer = wc.signClient.core.relayer;
+  if (!relayer.connected) {
+    relayError = "";
+    relayer.transportOpen().catch(() => {});
+  }
+  await waitFor(() => relayer.connected, signal);
   const aborted = new Promise<never>((_, reject) => {
     signal.addEventListener("abort", () => reject(new Cancelled("Cancelled. Nothing was sent. If your phone still shows the request, reject it there.")), { once: true });
   });

@@ -1,0 +1,112 @@
+// The sidebar's markup, styled with Tailwind. main.ts finds the parts by id and shows or hides them with the hidden attribute.
+const icon = (paths: string) =>
+  `<svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+export const COPY_ICON = icon('<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>');
+export const DONE_ICON = icon('<path d="m3 8.5 3.2 3.2L13 5"/>');
+
+const BUTTON = "h-[34px] rounded-md border px-3 text-[13px] leading-none font-medium";
+const PLAIN = `${BUTTON} border-edge bg-white enabled:hover:bg-soft`;
+const PRIMARY = `${BUTTON} w-full border-ink bg-ink text-white enabled:hover:bg-[#333]`;
+const SMALL = "h-7 rounded-md border border-edge bg-white px-2.5 text-xs leading-none font-medium enabled:hover:bg-soft";
+const HEADING = "text-[13px] font-semibold";
+const BIG = "mt-0.5 flex items-center gap-1.5 text-2xl leading-tight font-medium tracking-[-0.02em] tabular-nums [&_.coin]:size-5 [&_.coin]:flex-none";
+const SUB = "mt-1 flex flex-wrap items-center gap-1 text-xs [&_.coin]:size-3.5 [&_.coin]:flex-none";
+const SEGMENT = "relative cursor-pointer px-3 py-[5px] text-xs font-medium has-checked:bg-ink has-checked:text-white has-disabled:cursor-not-allowed has-disabled:opacity-40 "
+  + "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink";
+
+const tool = (id: string, label: string, paths: string) =>
+  `<button id="${id}" class="grid size-7 place-items-center rounded-md enabled:hover:bg-soft" title="${label}" aria-label="${label}">${icon(paths)}</button>`;
+
+export const VIEW = `
+<div class="flex min-h-screen flex-col px-3.5 py-3">
+  <header class="mb-1.5 flex h-7 items-center">
+    <span class="flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.01em]"><img id="logo" class="size-[22px] rounded-[5px]" alt="">ODSS</span>
+    <div id="walletTools" class="ml-auto flex gap-0.5" hidden>
+      ${tool("refreshBtn", "Refresh", '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/>')}
+      ${tool("changeBtn", "Change wallet", '<path d="M2.5 5h10M10 2.5 12.5 5 10 7.5"/><path d="M13.5 11h-10M6 8.5 3.5 11 6 13.5"/>')}
+      ${tool("disconnectBtn", "Disconnect", '<path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6"/><path d="M10.5 11 13.5 8l-3-3M13.5 8H6"/>')}
+    </div>
+  </header>
+
+  <section class="py-3.5">
+    <div id="noWallet">
+      <button id="connectBtn" class="${PRIMARY}">Connect wallet</button>
+      <p class="${SUB}">Scan with a phone wallet on Testnet.</p>
+    </div>
+    <div id="hasWallet" class="rounded-xl bg-ink px-3.5 pt-3.5 pb-3 text-white [&_.mark]:stroke-ink" hidden>
+      <h2 class="${HEADING} mb-1">Wallet</h2>
+      <div class="flex h-6 items-center gap-1">
+        <span id="walletAddr" class="font-mono text-xs"></span>
+        <button id="copyBtn" class="grid size-6 place-items-center rounded-md hover:bg-white/15" title="Copy address" aria-label="Copy wallet address">${COPY_ICON}</button>
+        <span id="copied" class="text-xs" role="status"></span>
+      </div>
+      <div id="usdcBal" class="${BIG}">…</div>
+      <div id="xlmBal" class="${SUB}"></div>
+    </div>
+  </section>
+
+  <div id="mainView">
+    <section id="vaultSection" class="border-t border-line py-3.5" hidden>
+      <div class="flex h-7 items-center justify-between">
+        <h2 class="${HEADING}">Payroll vault</h2>
+        <button id="createVaultBtn" class="${SMALL}" hidden>Create vault</button>
+      </div>
+      <div id="vaultLoading" class="${SUB}">Loading…</div>
+      <div id="vaultHas" hidden>
+        <div id="vaultAddr" class="font-mono text-xs"></div>
+        <div id="vaultBal" class="${BIG}">…</div>
+        <div class="mt-2.5 flex items-center gap-1.5">
+          <input id="depositAmt" class="h-[34px] min-w-0 flex-1 rounded-md border border-edge px-2.5 tabular-nums outline-none focus:border-ink" placeholder="Amount" aria-label="Amount to deposit" inputmode="decimal">
+          <button id="depositBtn" class="${PLAIN}">Deposit</button>
+        </div>
+      </div>
+      <div id="vaultForeign" class="text-xs" hidden></div>
+    </section>
+
+    <section class="border-t border-line py-3.5">
+      <div class="mb-2.5 flex items-center justify-between">
+        <h2 class="${HEADING}">Pay</h2>
+        <div class="inline-flex overflow-hidden rounded-md border border-edge" role="radiogroup" aria-label="Pay from">
+          <label class="${SEGMENT}" title="Up to 200 rows, 50 per approval"><input type="radio" name="payFrom" value="vault" id="fromVault" class="pointer-events-none absolute opacity-0">Vault</label>
+          <label class="${SEGMENT} border-l border-edge" title="Up to 100 rows, one approval"><input type="radio" name="payFrom" value="wallet" id="fromWallet" class="pointer-events-none absolute opacity-0" checked>Wallet</label>
+        </div>
+      </div>
+      <button id="reviewBtn" class="${PLAIN} w-full">Review selected rows</button>
+    </section>
+  </div>
+
+  <section id="review" class="border-t border-line py-3.5" hidden>
+    <div class="flex h-7 items-center justify-between">
+      <h2 id="reviewTitle" class="${HEADING}">Review</h2>
+      <button id="backBtn" class="${SMALL}">Back</button>
+    </div>
+    <div class="mt-1 max-h-60 overflow-auto"><table class="w-full text-xs"><tbody id="payTable"></tbody></table></div>
+    <ul id="problems" class="mt-2 text-xs"></ul>
+    <button id="payBtn" class="${PRIMARY} mt-2.5" disabled>Pay</button>
+    <button id="recheckBtn" class="${PLAIN} mt-2.5 w-full" hidden>Check again</button>
+  </section>
+
+  <div id="msg" hidden></div>
+
+  <footer class="mt-auto pt-3.5 text-center text-[11px]">Stellar Testnet</footer>
+</div>`;
+
+// ---------- parts that main.ts fills in ----------
+
+const MESSAGE = "flex items-start gap-2 rounded-md border px-2.5 py-[9px] text-xs before:flex-none *:min-w-0 *:wrap-anywhere ";
+export const MESSAGE_CLASS = {
+  loading: MESSAGE + "border-line bg-soft before:mt-0.5 before:size-[11px] before:animate-spin before:rounded-full before:border-2 before:border-ink before:border-r-transparent",
+  ok: MESSAGE + "border-ink before:font-bold before:content-['✓']",
+  error: MESSAGE + "border-ink border-l-[3px] before:font-bold before:content-['!']",
+};
+
+const CELL = "px-0.5 py-[5px] align-top";
+/** One payment. The values must already be escaped. */
+export const paymentRow = (row: number, name: string, address: string, short: string, amount: string) =>
+  `<tr class="border-b border-line last:border-0"><td class="${CELL} w-6">${row}</td><td class="${CELL}">${name}<div class="font-mono text-[11px]" title="${address}">${short}</div></td>`
+  + `<td class="${CELL} text-right whitespace-nowrap tabular-nums">${amount}</td></tr>`;
+export const totalRow = (count: number, total: string) =>
+  `<tr class="border-t border-ink font-semibold"><td class="${CELL}"></td><td class="${CELL}">${count} ${count === 1 ? "row" : "rows"}</td><td class="${CELL} text-right whitespace-nowrap tabular-nums">${total} USDC</td></tr>`;
+export const problemItem = (text: string, serious: boolean) =>
+  `<li class="relative py-0.5 pl-3.5 before:absolute before:left-0 ${serious ? "before:font-bold before:content-['!']" : "before:content-['–']"}">${text}</li>`;

@@ -4,6 +4,7 @@ import type { SheetRow } from "../shared/payroll.ts";
 export type SavedWallet = { wallet: string | null; walletKind: string | null };
 export type Selection = {
   sheetId: number;
+  sheetName: string;
   headerDetected: boolean;
   columns: { name: number | null; address: number; amount: number };
   rows: (SheetRow & { status?: unknown })[];

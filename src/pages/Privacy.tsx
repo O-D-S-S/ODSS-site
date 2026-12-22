@@ -57,7 +57,7 @@ export default function Privacy() {
       <h2>Other services</h2>
       <p>
         The sidebar talks to the public Stellar Testnet servers (Horizon and Soroban RPC) to read balances and submit
-        transactions, and loads the Inter font from Google Fonts. WalletConnect (run by Reown) connects the sidebar to
+        transactions. WalletConnect (run by Reown) connects the sidebar to
         your wallet and sees connection details such as your IP address. The wallet you choose has its own privacy
         policy. This site is hosted on Vercel, which keeps standard server logs.
       </p>

@@ -1,11 +1,13 @@
-// The ODSS sidebar in Google Sheets. apps-script/Sidebar.html holds the markup and loads this from the site.
+// The ODSS sidebar in Google Sheets. apps-script/Sidebar.html loads this and sidebar.css from the site.
+import "./sidebar.css";
 import {
   buildPayrollTx, checkOnChain, checkSigned, CONFIG, describeTx, errorText, getWalletBalances, isValidAddress, normalizeAmount, parseTx,
   shortAddress, sleep, submitPayroll, validateRows, verifyOnChain, type BuiltTx, type Payment, type Problem,
 } from "../shared/payroll.ts";
 import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
-import { sheet } from "./sheet.ts";
+import { sheet, type Selection } from "./sheet.ts";
+import { COPY_ICON, DONE_ICON, MESSAGE_CLASS, paymentRow, problemItem, totalRow, VIEW } from "./view.ts";
 
 const NET = CONFIG.network;
 
@@ -19,12 +21,17 @@ let controller: AbortController | null = null; // cancels it
 let cancellable = false; // false once a transaction may be on chain
 
 // WalletConnect is the largest part of the sidebar, so it loads on first use.
-const wallets = () => import("./wallet.ts");
+const wallets = () => Promise.race([
+  import("./wallet.ts"),
+  sleep(60_000).then((): never => {
+    throw new Error("WalletConnect is taking too long to load. Check your connection, then reopen this sidebar.");
+  }),
+]);
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => $<HTMLButtonElement>(id);
 const input = (id: string) => $<HTMLInputElement>(id);
-const show = (id: string, on: boolean) => $(id).classList.toggle("hidden", !on);
+const show = (id: string, on: boolean) => ($(id).hidden = !on);
 
 // ---------- messages ----------
 
@@ -34,8 +41,9 @@ function esc(value: unknown): string {
   return d.innerHTML.replace(/"/g, "&quot;");
 }
 
-function msg(html: string, kind: "" | "ok" | "error" | "loading" = ""): void {
-  $("msg").className = "msg " + (html ? kind : "hidden");
+function msg(html: string, kind: keyof typeof MESSAGE_CLASS = "ok"): void {
+  show("msg", !!html);
+  $("msg").className = MESSAGE_CLASS[kind];
   $("msg").innerHTML = html ? "<span>" + html + "</span>" : "";
 }
 
@@ -72,10 +80,10 @@ const isRunning = () => running !== null;
 
 function updateButtons(): void {
   const busy = isRunning();
-  for (const id of ["reviewBtn", "createVaultBtn", "depositBtn"]) button(id).disabled = busy;
+  for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "depositBtn"]) button(id).disabled = busy;
   button("payBtn").disabled = busy || !review?.canPay;
-  // Wallet buttons stay on while a request can still be cancelled: using one cancels it first.
-  for (const id of ["connectBtn", "changeBtn", "disconnectBtn"]) button(id).disabled = busy && !cancellable;
+  // These stay on while a request can still be cancelled: using one cancels it first.
+  for (const id of ["connectBtn", "changeBtn", "disconnectBtn", "backBtn"]) button(id).disabled = busy && !cancellable;
 }
 
 function allowCancel(on: boolean): void {
@@ -108,6 +116,7 @@ function sending(text: string): void {
 function clearReview(): void {
   review = null;
   show("review", false);
+  show("mainView", true);
   updateButtons();
 }
 
@@ -120,6 +129,37 @@ function showWallet(): void {
   show("walletTools", !!wallet);
   $("walletAddr").textContent = wallet ? shortAddress(wallet) : "";
   $("walletAddr").title = wallet ?? "";
+}
+
+let copiedTimer = 0;
+async function copyAddress(): Promise<void> {
+  if (!wallet) return;
+  const ok = await copyText(wallet);
+  if (!ok) return msg("Could not copy. Your address: " + esc(wallet), "error");
+  $("copyBtn").innerHTML = DONE_ICON;
+  $("copied").textContent = "Copied";
+  clearTimeout(copiedTimer);
+  copiedTimer = window.setTimeout(() => {
+    $("copyBtn").innerHTML = COPY_ICON;
+    $("copied").textContent = "";
+  }, 1500);
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Google's frame may not allow the clipboard API; the older way still works there.
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.style.cssText = "position:fixed;opacity:0";
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand("copy");
+    box.remove();
+    return ok;
+  }
 }
 
 const amountWith = (code: keyof typeof COIN, value: string) => "<span>" + esc(value) + "</span>" + COIN[code];
@@ -148,11 +188,13 @@ async function refreshBalance(): Promise<void> {
   }
 }
 
+const askToScan = () => workingWithCancel("Scan the QR code with your wallet app…");
+
 const connect = () => run(async (signal) => {
   working("Loading WalletConnect…");
   const w = await wallets();
-  workingWithCancel("Scan the QR code with your wallet app…");
-  const address = await w.connectWallet(signal);
+  workingWithCancel("Connecting to WalletConnect…");
+  const address = await w.connectWallet(signal, askToScan);
   if (!isValidAddress(address)) throw new Error("The wallet returned an invalid address");
   wallet = (await sheet("saveWallet", address, w.WALLET_ID)).wallet;
   clearReview();
@@ -176,14 +218,14 @@ const disconnect = () => run(async () => {
 async function refreshVault(pickDefault = false): Promise<void> {
   const address = wallet;
   if (!address) return;
-  for (const id of ["vaultNone", "vaultHas", "vaultForeign"]) show(id, false);
+  for (const id of ["createVaultBtn", "vaultHas", "vaultForeign"]) show(id, false);
   $("vaultLoading").textContent = "Loading…";
   show("vaultLoading", true);
   try {
     const v = await getVault(address);
     if (address !== wallet) return;
     show("vaultLoading", false);
-    if (!v.exists) show("vaultNone", true);
+    if (!v.exists) show("createVaultBtn", true);
     else if (!v.isOwner) {
       $("vaultForeign").textContent = "Vault owned by " + shortAddress(v.owner) + ".";
       show("vaultForeign", true);
@@ -206,8 +248,8 @@ async function sendVaultTx(owner: string, built: BuiltTx, kind: VaultTx["kind"],
   const w = await wallets();
   // Soroban transactions pass through an RPC server while being prepared, so check what came back.
   if (describeVaultTx(parseTx(built.xdr)).kind !== kind) throw new Error("The prepared vault transaction is not the one requested.");
-  allowCancel(true);
-  await w.ensureConnected(owner, signal);
+  workingWithCancel("Connecting to WalletConnect…");
+  await w.ensureConnected(owner, signal, askToScan);
   workingWithCancel("Approve " + label + " in your wallet app…");
   const tx = checkSigned(await w.signWithWallet(built.xdr, owner, signal), built.hash, owner);
   sending("Sending to Stellar " + NET.name + "…");
@@ -245,31 +287,52 @@ const deposit = () => run(async (signal) => {
 // ---------- review ----------
 
 function renderReview(r: Review): void {
-  const rows = r.payments.map((p) =>
-    `<tr><td>${p.row}</td><td>${esc(p.name)}<div class="mono" title="${esc(p.address)}">${esc(shortAddress(p.address))}</div></td><td class="num">${esc(p.amount)}</td></tr>`);
-  $("payTable").innerHTML = rows.join("") +
-    `<tr class="total"><td></td><td>${r.payments.length} rows</td><td class="num">${esc(r.total)} USDC</td></tr>`;
-  $("problems").innerHTML = r.problems.map((p) =>
-    `<li${p.warning || p.skipped ? ' class="warning"' : ""}>${p.row ? "Row " + p.row + ": " : ""}${esc(p.message)}</li>`).join("");
+  const rows = r.payments.map((p) => paymentRow(p.row, esc(p.name), esc(p.address), esc(shortAddress(p.address)), esc(p.amount)));
+  $("payTable").innerHTML = rows.length ? rows.join("") + totalRow(rows.length, esc(r.total)) : "";
+  $("problems").innerHTML = r.problems.map((p) => problemItem((p.row ? "Row " + p.row + ": " : "") + esc(p.message), !p.warning && !p.skipped)).join("");
+  $("reviewTitle").textContent = "Pay from " + r.mode;
   $("payBtn").textContent = r.canPay ? "Pay " + r.total + " USDC" : "Pay";
+  show("payBtn", r.canPay);
+  show("recheckBtn", !r.canPay);
+  show("mainView", false);
   show("review", true);
 }
 
+/** Why a selection has nothing in it to check, or null when it has. */
+function emptyReason(sel: Selection): string | null {
+  const how = " Highlight the rows of the people to pay, then click Review selected rows.";
+  if (!sel.rows.length) return `No people are selected on the sheet "${sel.sheetName}": only the header row or an empty area is highlighted.` + how;
+  const filled = sel.rows.filter((r) => [r.address, r.name, r.amount].some((v) => String(v ?? "").trim() !== ""));
+  if (!filled.length) {
+    return sel.headerDetected ? "The highlighted rows are empty." + how
+      : `Row 1 of the sheet "${sel.sheetName}" needs headers named Name, Wallet address and Amount. ODSS did not find both an address and an amount header, and the highlighted cells are empty.`;
+  }
+  if (filled.every((r) => isPaid(r.status))) return "Every highlighted row is already marked as paid in the ODSS tx column.";
+  return null;
+}
+
+const isPaid = (status: unknown) => /^paid/i.test(String(status ?? ""));
+
 async function buildReview(owner: string): Promise<Review> {
   const sel = await sheet("getSelectedPayments");
+  const empty = emptyReason(sel);
+  if (empty) throw new Error(empty);
   const mode: Mode = input("fromVault").checked ? "vault" : "wallet";
   const problems: Problem[] = [];
-  if (!sel.headerDetected) problems.push({ row: null, warning: true, message: "No header row; read columns " + sel.columns.name + "–" + sel.columns.amount + " as name, address, amount." });
   const rows = sel.rows.filter((r) => {
-    const paid = /^paid/i.test(String(r.status ?? ""));
+    const paid = isPaid(r.status);
     if (paid) problems.push({ row: r.row, message: "already paid, skipped", skipped: true });
     return !paid;
   });
   const v = validateRows(rows, owner, mode === "vault" ? { maxPayments: VAULT.maxRows, limitLabel: "a vault payroll takes" } : {});
+  if (!sel.headerDetected) {
+    problems.push(v.payments.length
+      ? { row: null, warning: true, message: "No headers found in row 1, so the first three highlighted columns were read as name, address and amount." }
+      : { row: null, message: "Row 1 needs headers named Name, Wallet address and Amount. ODSS did not find both an address and an amount header." });
+  }
   problems.push(...v.problems);
 
-  if (!v.payments.length) problems.push({ row: null, message: "Nothing to pay." });
-  else {
+  if (v.payments.length) {
     working("Checking…");
     const [chain, vault] = await Promise.all([checkOnChain(owner, v.payments), mode === "vault" ? getVault(owner) : null]);
     // Paying from the vault, the wallet's own balance doesn't matter; the vault's does.
@@ -287,13 +350,21 @@ async function buildReview(owner: string): Promise<Review> {
 
 const reviewRows = () => run(async () => {
   if (!wallet) throw new Error("Connect a wallet first.");
-  review = null;
+  clearReview();
   working("Reading selection…");
   review = await buildReview(wallet);
   renderReview(review);
   if (review.canPay) msg("");
-  else msg("Fix the rows above.", "error");
+  else msg("Fix the problems above in the sheet, then click Check again.", "error");
 });
+
+const back = () => {
+  const cancelling = isRunning();
+  return run(async () => {
+    clearReview();
+    if (!cancelling) msg(""); // otherwise keep the note about the cancelled request
+  });
+};
 
 // ---------- pay ----------
 
@@ -310,7 +381,8 @@ async function payFromWallet(owner: string, r: Review, signal: AbortSignal): Pro
   const built = await buildPayrollTx(owner, r.payments);
   if (describeTx(built.xdr).payments.length !== r.payments.length) throw new Error("The transaction does not match the reviewed rows.");
   const w = await wallets();
-  await w.ensureConnected(owner, signal);
+  workingWithCancel("Connecting to WalletConnect…");
+  await w.ensureConnected(owner, signal, askToScan);
   workingWithCancel("Approve the payment in your wallet app…");
   const tx = checkSigned(await w.signWithWallet(built.xdr, owner, signal), built.hash, owner);
   sending("Sending to Stellar " + NET.name + "…");
@@ -370,6 +442,14 @@ const pay = () => run(async (signal) => {
 
 // ---------- start ----------
 
+const app = document.getElementById("app");
+if (!app) {
+  document.body.textContent = "ODSS was updated. Paste the new Sidebar.html into Apps Script, then reopen this sidebar.";
+  throw new Error("Sidebar.html is out of date");
+}
+app.innerHTML = VIEW;
+$<HTMLImageElement>("logo").src = new URL(/* @vite-ignore */ "../icon-128.png", import.meta.url).href;
+
 $("connectBtn").onclick = connect;
 $("changeBtn").onclick = connect;
 $("disconnectBtn").onclick = disconnect;
@@ -381,6 +461,9 @@ $("refreshBtn").onclick = () => {
 $("createVaultBtn").onclick = createVault;
 $("depositBtn").onclick = deposit;
 $("reviewBtn").onclick = reviewRows;
+$("recheckBtn").onclick = reviewRows;
+$("backBtn").onclick = back;
+$("copyBtn").onclick = copyAddress;
 $("payBtn").onclick = pay;
 for (const id of ["fromVault", "fromWallet"]) $(id).onchange = clearReview;
 
