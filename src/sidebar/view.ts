@@ -71,9 +71,9 @@ export const VIEW = `
       <div id="vaultHas" hidden>
         <div id="vaultAddr" class="font-mono text-xs"></div>
         <div id="vaultBal" class="${BIG}"></div>
-        <div class="mt-2.5 flex items-center gap-1.5">
-          <input id="depositAmt" class="h-[34px] min-w-0 flex-1 rounded-md border border-edge px-2.5 tabular-nums outline-none focus:border-ink" placeholder="Amount" aria-label="Amount to deposit" inputmode="decimal">
+        <div class="mt-2.5 grid grid-cols-2 gap-1.5">
           <button id="depositBtn" class="${PLAIN}">Deposit</button>
+          <button id="withdrawBtn" class="${PLAIN}">Withdraw</button>
         </div>
       </div>
       <div id="vaultNote" class="text-xs" hidden></div>
@@ -104,6 +104,22 @@ export const VIEW = `
 
   <footer class="mt-auto pt-3.5 text-center text-[11px]">Stellar Testnet</footer>
 </div>
+<dialog id="movePanel" class="slide-up fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none rounded-t-2xl bg-white text-ink" aria-labelledby="moveTitle">
+  <form id="moveForm" class="px-4 pt-3.5 pb-4" novalidate>
+    <div class="flex h-7 items-center justify-between">
+      <h2 id="moveTitle" class="text-[15px] font-semibold"></h2>
+      <button type="button" id="moveClose" class="-mr-1 grid size-7 place-items-center rounded-md hover:bg-soft" title="Close" aria-label="Close">${icon('<path d="m4 4 8 8M12 4l-8 8"/>')}</button>
+    </div>
+    <p id="moveHint" class="mt-0.5 text-xs"></p>
+    <div class="mt-3 flex h-11 items-center rounded-lg border border-edge pr-1.5 pl-3 focus-within:border-ink">
+      <input id="moveAmt" class="min-w-0 flex-1 text-lg font-medium tabular-nums outline-none" placeholder="0" aria-label="Amount in USDC" aria-describedby="moveError" inputmode="decimal" autocomplete="off">
+      <button type="button" id="moveMax" class="h-7 rounded-md bg-soft px-2.5 text-xs font-medium hover:bg-line">Max</button>
+    </div>
+    <p id="moveAvailable" class="mt-1.5 text-xs tabular-nums"></p>
+    <p id="moveError" class="mt-1.5 text-xs font-medium" role="alert"></p>
+    <button id="moveSubmit" class="${PRIMARY} mt-3 h-10"></button>
+  </form>
+</dialog>
 <div id="msg" class="fixed inset-x-3 bottom-3 z-10" role="status" hidden></div>`;
 
 // ---------- parts that main.ts fills in ----------

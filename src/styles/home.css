@@ -1,4 +1,5 @@
-.home { background: var(--surface); min-height: 100vh; }
+.home { background: var(--surface); min-height: 100vh; display: flex; flex-direction: column; }
+.home main { flex: 1 0 auto; width: 100%; } /* keeps the footer at the bottom of short pages */
 /* Every section runs the full width of the window; text and gaps grow with it. */
 .wrap { padding: 0 var(--gutter); }
 
@@ -56,7 +57,7 @@
 .hero-mark-coin { position: absolute; right: -30%; bottom: -9%; width: 70%; padding: 5%; border-radius: 50%; background: #111; }
 .hero-mark-coin svg { display: block; width: 100%; height: auto; }
 @media (max-width: 1240px) { .hero-mark { width: 7.5em; left: -10.8em; } }
-@media (max-width: 960px) { .hero-mark { width: 5.4em; left: -1em; top: -1.2em; } }
+@media (max-width: 960px) { .hero-mark { width: 5.4em; left: -.7em; top: -1.2em; } }
 @media (max-width: 1240px) and (min-width: 961px), (max-width: 620px) { .receipts { display: none; } }
 
 /* heading on the left, content on the right */

@@ -1,7 +1,7 @@
 // End-to-end check of the ODSS payroll vault flow on Stellar testnet, using the same
 // src/shared/vault.ts the sidebar uses (the wallet is a local test key):
 //   create the wallet's own vault → find it again → deposit → pay 60 rows as 2 vault calls (50 + 10)
-//   → verify staff balances, plus the refusals that protect the owner.
+//   → verify staff balances → withdraw, plus the refusals that protect the owner.
 //   node scripts/e2e-vault.ts
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -111,7 +111,20 @@ vault = await ownVault(owner.publicKey());
 assert.equal(vault.balance, "110");
 step(`each staff wallet got 30 × ${per} USDC; vault balance now ${vault.balance}`);
 
-// 5. Refusals.
+// 5. The owner takes 10 USDC back out.
+const walletBefore = (await ODSS.getWalletBalances(owner.publicKey())).usdc!;
+const withdrawal = await V.buildWithdrawTx(owner.publicKey(), "10");
+const wd = V.describeVaultTx(ODSS.parseTx(withdrawal.xdr));
+assert.ok(wd.kind === "vault-withdraw");
+assert.equal(wd.amount, "10");
+await signAndSend(withdrawal, owner);
+vault = await ownVault(owner.publicKey());
+assert.equal(vault.balance, "100");
+assert.equal(ODSS.toStroops((await ODSS.getWalletBalances(owner.publicKey())).usdc!) - ODSS.toStroops(walletBefore), ODSS.toStroops("10"));
+await assert.rejects(V.buildWithdrawTx(owner.publicKey(), "500"), /balance is too low/);
+step("withdrew 10 USDC to the owner's wallet; withdrawing more than the balance is refused");
+
+// 6. Refusals.
 // a) Over the vault balance: simulation fails, nothing to sign.
 await assert.rejects(V.buildVaultPayTxs(owner.publicKey(), [{ row: 2, name: "", address: staff[0]!.publicKey, amount: "500" }]), /balance is too low/);
 // b) Someone else cannot pay from this vault: their own "vault" is a different address, and

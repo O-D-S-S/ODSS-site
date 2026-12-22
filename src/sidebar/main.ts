@@ -2,9 +2,9 @@
 import "./sidebar.css";
 import {
   buildPayrollTx, checkOnChain, checkSigned, CONFIG, describeTx, errorText, getWalletBalances, isValidAddress, normalizeAmount, parseTx,
-  shortAddress, sleep, submitPayroll, validateRows, verifyOnChain, type BuiltTx, type Payment, type Problem,
+  shortAddress, sleep, submitPayroll, toStroops, validateRows, verifyOnChain, type BuiltTx, type Payment, type Problem,
 } from "../shared/payroll.ts";
-import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
+import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
 import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
@@ -16,6 +16,8 @@ type Review = { mode: Mode; sheetId: number; payments: Payment[]; problems: Prob
 
 let wallet: string | null = null;
 let review: Review | null = null;
+let walletUsdc: string | null | undefined; // null: the wallet can't hold USDC yet; undefined: not known
+let vaultUsdc: string | undefined;
 let running: Promise<void> | null = null; // the action in progress
 let controller: AbortController | null = null; // cancels it
 let cancellable = false; // false once a transaction may be on chain
@@ -80,7 +82,7 @@ class SentError extends Error {
 
 function showError(err: unknown): void {
   if (controller?.signal.aborted && !(err instanceof SentError)) return msg(esc(errorText(err)), "info");
-  const check = err instanceof SentError ? " Check " + txLink(err.hash, "this transaction") + " before paying again." : "";
+  const check = err instanceof SentError ? " Check " + txLink(err.hash, "this transaction") + " before trying again." : "";
   msg(esc(errorText(err)) + check, "error");
 }
 
@@ -90,7 +92,7 @@ const isRunning = () => running !== null;
 
 function updateButtons(): void {
   const busy = isRunning();
-  for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "depositBtn"]) button(id).disabled = busy;
+  for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "depositBtn", "withdrawBtn"]) button(id).disabled = busy;
   button("payBtn").disabled = busy || !review?.canPay;
   // These stay on while a request can still be cancelled: using one cancels it first.
   for (const id of ["connectBtn", "changeBtn", "disconnectBtn", "backBtn"]) button(id).disabled = busy && !cancellable;
@@ -175,16 +177,18 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 const amountWith = (code: keyof typeof COIN, value: string) => "<span>" + esc(value) + "</span>" + COIN[code];
-const trim = (amount: string) => amount.replace(/\.?0+$/, "");
+const trim = (amount: string) => (amount.includes(".") ? amount.replace(/\.?0+$/, "") : amount);
 
 async function refreshBalance(): Promise<void> {
   const address = wallet;
   if (!address) return;
+  walletUsdc = undefined;
   $("usdcBal").innerHTML = AMOUNT_LOADING;
   $("xlmBal").innerHTML = SMALL_LOADING;
   try {
     const b = await getWalletBalances(address);
     if (address !== wallet) return;
+    walletUsdc = b.usdc;
     if (!b.exists) {
       $("usdcBal").textContent = "Not funded";
       $("xlmBal").innerHTML = `<a href="${NET.friendbotUrl}/?addr=${address}" target="_blank">Fund with Friendbot</a>, then refresh.`;
@@ -234,6 +238,7 @@ async function refreshVault(pickDefault = false): Promise<void> {
   if (!address) return;
   for (const id of ["createVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
   show("vaultLoading", true);
+  vaultUsdc = undefined;
   try {
     const v = await getVault(address);
     if (address !== wallet) return;
@@ -244,6 +249,7 @@ async function refreshVault(pickDefault = false): Promise<void> {
       show("vaultNote", true);
     } else {
       show("vaultHas", true);
+      vaultUsdc = v.balance;
       $("vaultAddr").innerHTML = `<a href="https://stellar.expert/explorer/${NET.name}/contract/${v.id}" target="_blank" title="${v.id}">${esc(shortAddress(v.id))}</a>`;
       $("vaultBal").innerHTML = amountWith("USDC", v.balance);
     }
@@ -290,16 +296,62 @@ const createVault = () => run(async (signal) => {
   await refreshVault(true);
 });
 
-const deposit = () => run(async (signal) => {
-  if (!wallet) return;
-  const a = normalizeAmount(input("depositAmt").value);
-  if (a.error !== undefined) throw new Error("Deposit: " + a.error);
-  working("Preparing…");
-  await sendVaultTx(wallet, await buildDepositTx(wallet, a.amount), "vault-deposit", "the deposit", signal);
-  input("depositAmt").value = "";
-  msg("Deposited " + esc(a.amount) + " USDC.", "ok");
-  await Promise.all([refreshVault(), refreshBalance()]);
-});
+// ---------- deposit and withdraw ----------
+
+type Move = "deposit" | "withdraw";
+const MOVES = {
+  deposit: { title: "Deposit to vault", hint: "From your wallet to your payroll vault.", button: "Deposit", label: "the deposit", done: "Deposited", from: "wallet", build: buildDepositTx, kind: "vault-deposit" },
+  withdraw: { title: "Withdraw to wallet", hint: "From your payroll vault back to your wallet.", button: "Withdraw", label: "the withdrawal", done: "Withdrew", from: "vault", build: buildWithdrawTx, kind: "vault-withdraw" },
+} as const;
+
+let move: Move = "deposit";
+const panel = () => $<HTMLDialogElement>("movePanel");
+const available = () => (move === "deposit" ? walletUsdc : vaultUsdc);
+
+function openMove(which: Move): void {
+  if (isRunning()) return;
+  if (which !== move) input("moveAmt").value = "";
+  move = which;
+  const text = MOVES[which];
+  $("moveTitle").textContent = text.title;
+  $("moveHint").textContent = text.hint;
+  $("moveSubmit").textContent = text.button;
+  $("moveError").textContent = "";
+  const max = available();
+  $("moveAvailable").textContent = max ? `In your ${text.from}: ${trim(max)} USDC` : "";
+  show("moveMax", !!max && Number(max) > 0);
+  msg("");
+  panel().showModal();
+  input("moveAmt").focus();
+}
+
+/** What is wrong with the typed amount, or null. */
+function moveProblem(): string | null {
+  if (walletUsdc === null) return "Your wallet can't hold USDC yet. Add USDC in your wallet app first.";
+  const a = normalizeAmount(input("moveAmt").value);
+  if (a.error !== undefined) return a.error === "amount is empty" ? "Enter an amount." : a.error[0]!.toUpperCase() + a.error.slice(1) + ".";
+  const max = available();
+  if (max && a.stroops > toStroops(max)) return `Your ${MOVES[move].from} has only ${trim(max)} USDC.`;
+  return null;
+}
+
+function submitMove(): void {
+  const problem = moveProblem();
+  $("moveError").textContent = problem ?? "";
+  if (problem) return input("moveAmt").focus();
+  const { build, kind, label, done } = MOVES[move];
+  const typed = input("moveAmt").value;
+  panel().close(); // the QR code and progress messages need the space
+  void run(async (signal) => {
+    const a = normalizeAmount(typed);
+    if (!wallet || a.error !== undefined) return;
+    working("Preparing…");
+    await sendVaultTx(wallet, await build(wallet, a.amount), kind, label, signal);
+    input("moveAmt").value = "";
+    msg(done + " " + esc(a.amount) + " USDC.", "ok");
+    await Promise.all([refreshVault(), refreshBalance()]);
+  });
+}
 
 // ---------- review ----------
 
@@ -491,7 +543,21 @@ $("refreshBtn").onclick = () => {
   void refreshVault();
 };
 $("createVaultBtn").onclick = createVault;
-$("depositBtn").onclick = deposit;
+$("depositBtn").onclick = () => openMove("deposit");
+$("withdrawBtn").onclick = () => openMove("withdraw");
+$("moveClose").onclick = () => panel().close();
+$("moveMax").onclick = () => {
+  input("moveAmt").value = trim(available() ?? "");
+  $("moveError").textContent = "";
+};
+$("moveAmt").oninput = () => ($("moveError").textContent = "");
+$("moveForm").onsubmit = (e) => {
+  e.preventDefault();
+  submitMove();
+};
+panel().onclick = (e) => {
+  if (e.target === panel()) panel().close(); // a click outside the panel
+};
 $("reviewBtn").onclick = reviewRows;
 $("recheckBtn").onclick = reviewRows;
 $("backBtn").onclick = back;

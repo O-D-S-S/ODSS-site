@@ -20,6 +20,19 @@
   button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-40; }
 }
 
+/* Deposit and Withdraw panel: slides up from the bottom. */
+@layer components {
+  .slide-up { translate: 0 100%; transition: translate .3s cubic-bezier(.22, 1, .36, 1), display .3s allow-discrete, overlay .3s allow-discrete; }
+  .slide-up[open] { translate: 0 0; }
+  .slide-up::backdrop { background: rgb(0 0 0 / 0); transition: background .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
+  .slide-up[open]::backdrop { background: rgb(0 0 0 / .45); }
+  @starting-style {
+    .slide-up[open] { translate: 0 100%; }
+    .slide-up[open]::backdrop { background: rgb(0 0 0 / 0); }
+  }
+  @media (prefers-reduced-motion: reduce) { .slide-up, .slide-up::backdrop { transition: none; } }
+}
+
 /* Placeholder in Sidebar.html until the code has loaded. */
 @layer components {
   #app:empty { @apply mx-3.5 mt-[54px] h-[118px] animate-pulse rounded-xl bg-line motion-reduce:animate-none; }

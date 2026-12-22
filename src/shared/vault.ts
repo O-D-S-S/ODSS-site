@@ -23,6 +23,7 @@ export type VaultBatch = BuiltTx & { payments: Payment[]; batch: number };
 export type VaultTx =
   | { kind: "create-vault"; source: string; vaultId: string }
   | { kind: "vault-deposit"; source: string; vaultId: string; amount: string }
+  | { kind: "vault-withdraw"; source: string; vaultId: string; amount: string }
   | { kind: "vault-pay"; source: string; vaultId: string; batch: string; payments: { destination: string; amount: string }[]; total: string };
 
 const rpc = () => new S.rpc.Server(VAULT.rpcUrl);
@@ -115,6 +116,13 @@ export async function buildDepositTx(wallet: string, amount: string): Promise<Bu
   return prepare(wallet, new S.Contract(vaultIdFor(wallet)).call("deposit", new S.Address(wallet).toScVal(), i128(a.stroops)));
 }
 
+/** Takes USDC out of the wallet's own vault, back to that wallet. The contract allows only the owner. */
+export async function buildWithdrawTx(wallet: string, amount: string): Promise<BuiltTx> {
+  const a = normalizeAmount(amount);
+  if (a.error !== undefined) throw new Error(a.error);
+  return prepare(wallet, new S.Contract(vaultIdFor(wallet)).call("withdraw", new S.Address(wallet).toScVal(), i128(a.stroops)));
+}
+
 function paymentsScVal(payments: Pick<Payment, "address" | "amount">[]): S.xdr.ScVal {
   // Soroban structs are maps with symbol keys in sorted order.
   return S.xdr.ScVal.scvVec(payments.map((p) => S.xdr.ScVal.scvMap([
@@ -153,7 +161,7 @@ const textOf = (v: Loose): string =>
 
 /**
  * Decodes a vault transaction and refuses anything other than creating the signer's own vault from the ODSS Wasm,
- * or calling deposit/pay on the signer's own vault.
+ * or calling deposit, withdraw (to the signer only) or pay on the signer's own vault.
  */
 export function describeVaultTx(tx: S.Transaction): VaultTx {
   const op = tx.operations[0] as Loose;
@@ -186,6 +194,10 @@ export function describeVaultTx(tx: S.Transaction): VaultTx {
   if (name === "deposit") {
     if (args.length !== 2 || S.scValToNative(args[0]!) !== source) throw new Error("unexpected deposit");
     return { kind: "vault-deposit", source, vaultId, amount: fromStroops(BigInt(S.scValToNative(args[1]!))) };
+  }
+  if (name === "withdraw") {
+    if (args.length !== 2 || S.scValToNative(args[0]!) !== source) throw new Error("the withdrawal would not go to your own wallet");
+    return { kind: "vault-withdraw", source, vaultId, amount: fromStroops(BigInt(S.scValToNative(args[1]!))) };
   }
   if (name === "pay") {
     if (args.length !== 2) throw new Error("unexpected pay call");

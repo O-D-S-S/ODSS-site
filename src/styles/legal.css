@@ -1,10 +1,11 @@
-.wrap.legal { max-width: 720px; margin: 0 auto; padding-left: var(--s5); padding-right: var(--s5); padding-top: var(--s7); padding-bottom: var(--s7); }
+.wrap.legal { max-width: 720px; margin: 0 auto; padding-left: min(var(--gutter), var(--s5)); padding-right: min(var(--gutter), var(--s5)); padding-top: var(--s7); padding-bottom: var(--s7); }
 .legal h1 { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -0.02em; }
 .legal .updated { color: var(--ink-3); font-size: var(--t-sm); margin-top: var(--s2); }
 .legal h2 { font-size: var(--t-lg); font-weight: 600; margin-top: var(--s6); margin-bottom: var(--s2); }
 .legal p, .legal li { color: var(--ink-2); line-height: 1.6; }
 .legal p + p { margin-top: var(--s3); }
-.legal ul { padding-left: 1.2em; margin: var(--s2) 0 0; }
+.legal ul, .legal ol { padding-left: 1.4em; margin: var(--s2) 0 0; }
+.legal ul + p, .legal ol + p { margin-top: var(--s3); }
 .legal li + li { margin-top: var(--s2); }
 .legal a, .footer a { color: var(--ink); }
 .footer { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: center; justify-content: space-between; }
