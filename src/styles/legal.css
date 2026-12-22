@@ -1,4 +1,4 @@
-.legal { max-width: 720px; padding-top: var(--s7); padding-bottom: var(--s7); }
+.wrap.legal { max-width: 720px; margin: 0 auto; padding-left: var(--s5); padding-right: var(--s5); padding-top: var(--s7); padding-bottom: var(--s7); }
 .legal h1 { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -0.02em; }
 .legal .updated { color: var(--ink-3); font-size: var(--t-sm); margin-top: var(--s2); }
 .legal h2 { font-size: var(--t-lg); font-weight: 600; margin-top: var(--s6); margin-bottom: var(--s2); }
