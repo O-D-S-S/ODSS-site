@@ -7,7 +7,7 @@ import {
 import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
-import { COPY_ICON, DONE_ICON, MESSAGE_CLASS, paymentRow, problemItem, totalRow, VIEW } from "./view.ts";
+import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
 
 const NET = CONFIG.network;
 
@@ -41,10 +41,19 @@ function esc(value: unknown): string {
   return d.innerHTML.replace(/"/g, "&quot;");
 }
 
-function msg(html: string, kind: keyof typeof MESSAGE_CLASS = "ok"): void {
+let msgTimer = 0;
+/** Shows a message at the bottom. "info" and "ok" close by themselves unless `keep` is set; errors stay until closed. */
+function msg(html: string, kind: MessageKind = "ok", keep = false): void {
+  clearTimeout(msgTimer);
   show("msg", !!html);
-  $("msg").className = MESSAGE_CLASS[kind];
-  $("msg").innerHTML = html ? "<span>" + html + "</span>" : "";
+  $("msg").innerHTML = html ? toast(html, kind) : "";
+  const close = document.getElementById("msgClose");
+  if (close) close.onclick = () => msg("");
+  if (!html || keep || kind === "error" || kind === "loading") return;
+  const closeLater = () => (msgTimer = window.setTimeout(() => msg(""), 7000));
+  closeLater();
+  $("msg").onmouseenter = () => clearTimeout(msgTimer);
+  $("msg").onmouseleave = closeLater;
 }
 
 const working = (text: string) => msg(esc(text), "loading");
@@ -70,6 +79,7 @@ class SentError extends Error {
 }
 
 function showError(err: unknown): void {
+  if (controller?.signal.aborted && !(err instanceof SentError)) return msg(esc(errorText(err)), "info");
   const check = err instanceof SentError ? " Check " + txLink(err.hash, "this transaction") + " before paying again." : "";
   msg(esc(errorText(err)) + check, "error");
 }
@@ -116,6 +126,7 @@ function sending(text: string): void {
 function clearReview(): void {
   review = null;
   show("review", false);
+  $("payTable").innerHTML = "";
   show("mainView", true);
   updateButtons();
 }
@@ -123,6 +134,7 @@ function clearReview(): void {
 // ---------- wallet ----------
 
 function showWallet(): void {
+  show("walletLoading", false);
   show("noWallet", !wallet);
   show("hasWallet", !!wallet);
   show("vaultSection", !!wallet);
@@ -168,7 +180,8 @@ const trim = (amount: string) => amount.replace(/\.?0+$/, "");
 async function refreshBalance(): Promise<void> {
   const address = wallet;
   if (!address) return;
-  $("usdcBal").textContent = "…";
+  $("usdcBal").innerHTML = AMOUNT_LOADING;
+  $("xlmBal").innerHTML = SMALL_LOADING;
   try {
     const b = await getWalletBalances(address);
     if (address !== wallet) return;
@@ -183,7 +196,9 @@ async function refreshBalance(): Promise<void> {
       : Number(b.usdc) === 0 ? ' · <a href="https://faucet.circle.com" target="_blank">Get test USDC</a>' : "";
     $("xlmBal").innerHTML = amountWith("XLM", trim(b.xlm)) + hint;
   } catch (err) {
+    if (address !== wallet) return;
     $("usdcBal").textContent = "?";
+    $("xlmBal").textContent = "";
     msg("Balance unavailable: " + esc(errorText(err)), "error");
   }
 }
@@ -191,9 +206,8 @@ async function refreshBalance(): Promise<void> {
 const askToScan = () => workingWithCancel("Scan the QR code with your wallet app…");
 
 const connect = () => run(async (signal) => {
-  working("Loading WalletConnect…");
-  const w = await wallets();
   workingWithCancel("Connecting to WalletConnect…");
+  const w = await wallets();
   const address = await w.connectWallet(signal, askToScan);
   if (!isValidAddress(address)) throw new Error("The wallet returned an invalid address");
   wallet = (await sheet("saveWallet", address, w.WALLET_ID)).wallet;
@@ -218,8 +232,7 @@ const disconnect = () => run(async () => {
 async function refreshVault(pickDefault = false): Promise<void> {
   const address = wallet;
   if (!address) return;
-  for (const id of ["createVaultBtn", "vaultHas", "vaultForeign"]) show(id, false);
-  $("vaultLoading").textContent = "Loading…";
+  for (const id of ["createVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
   show("vaultLoading", true);
   try {
     const v = await getVault(address);
@@ -227,8 +240,8 @@ async function refreshVault(pickDefault = false): Promise<void> {
     show("vaultLoading", false);
     if (!v.exists) show("createVaultBtn", true);
     else if (!v.isOwner) {
-      $("vaultForeign").textContent = "Vault owned by " + shortAddress(v.owner) + ".";
-      show("vaultForeign", true);
+      $("vaultNote").textContent = "Vault owned by " + shortAddress(v.owner) + ".";
+      show("vaultNote", true);
     } else {
       show("vaultHas", true);
       $("vaultAddr").innerHTML = `<a href="https://stellar.expert/explorer/${NET.name}/contract/${v.id}" target="_blank" title="${v.id}">${esc(shortAddress(v.id))}</a>`;
@@ -239,7 +252,11 @@ async function refreshVault(pickDefault = false): Promise<void> {
     if (!usable) input("fromWallet").checked = true;
     else if (pickDefault) input("fromVault").checked = true;
   } catch (err) {
-    $("vaultLoading").textContent = "Could not load: " + errorText(err);
+    if (address !== wallet) return;
+    show("vaultLoading", false);
+    $("vaultNote").textContent = "Could not load the vault. Click Refresh at the top to try again.";
+    show("vaultNote", true);
+    msg("Vault unavailable: " + esc(errorText(err)), "error");
   }
 }
 
@@ -300,12 +317,12 @@ function renderReview(r: Review): void {
 
 /** Why a selection has nothing in it to check, or null when it has. */
 function emptyReason(sel: Selection): string | null {
-  const how = " Highlight the rows of the people to pay, then click Review selected rows.";
-  if (!sel.rows.length) return `No people are selected on the sheet "${sel.sheetName}": only the header row or an empty area is highlighted.` + how;
+  const how = " Highlight the rows of the people to pay, then review again.";
+  if (!sel.rows.length) return `No people are selected on the sheet "${sel.sheetName}".` + how;
   const filled = sel.rows.filter((r) => [r.address, r.name, r.amount].some((v) => String(v ?? "").trim() !== ""));
   if (!filled.length) {
     return sel.headerDetected ? "The highlighted rows are empty." + how
-      : `Row 1 of the sheet "${sel.sheetName}" needs headers named Name, Wallet address and Amount. ODSS did not find both an address and an amount header, and the highlighted cells are empty.`;
+      : `Row 1 of the sheet "${sel.sheetName}" needs headers named Name, Wallet address and Amount.`;
   }
   if (filled.every((r) => isPaid(r.status))) return "Every highlighted row is already marked as paid in the ODSS tx column.";
   return null;
@@ -333,7 +350,6 @@ async function buildReview(owner: string): Promise<Review> {
   problems.push(...v.problems);
 
   if (v.payments.length) {
-    working("Checking…");
     const [chain, vault] = await Promise.all([checkOnChain(owner, v.payments), mode === "vault" ? getVault(owner) : null]);
     // Paying from the vault, the wallet's own balance doesn't matter; the vault's does.
     problems.push(...chain.problems.filter((p) => !vault || p.row !== null));
@@ -348,22 +364,38 @@ async function buildReview(owner: string): Promise<Review> {
   return { mode, sheetId: sel.sheetId, payments: v.payments, problems, total: v.total, canPay: problems.every((p) => p.warning || p.skipped) };
 }
 
-const reviewRows = () => run(async () => {
+/** Opens the review screen with placeholders while the rows are read and checked. */
+function showReviewLoading(): void {
+  $("reviewTitle").textContent = "Pay from " + (input("fromVault").checked ? "vault" : "wallet");
+  $("payTable").innerHTML = REVIEW_LOADING;
+  $("problems").innerHTML = "";
+  for (const id of ["payBtn", "recheckBtn", "mainView"]) show(id, false);
+  show("review", true);
+}
+
+const reviewRows = () => run(async (signal) => {
   if (!wallet) throw new Error("Connect a wallet first.");
-  clearReview();
-  working("Reading selection…");
-  review = await buildReview(wallet);
-  renderReview(review);
-  if (review.canPay) msg("");
-  else msg("Fix the problems above in the sheet, then click Check again.", "error");
+  msg("");
+  review = null;
+  showReviewLoading();
+  try {
+    const r = await buildReview(wallet);
+    if (signal.aborted) return; // Back was clicked
+    review = r;
+    renderReview(r);
+    if (!r.canPay) msg("Fix the listed problems in the sheet, then click Check again.", "error");
+  } catch (err) {
+    if (signal.aborted) return;
+    clearReview();
+    throw err;
+  }
 });
 
 const back = () => {
-  const cancelling = isRunning();
-  return run(async () => {
-    clearReview();
-    if (!cancelling) msg(""); // otherwise keep the note about the cancelled request
-  });
+  if (isRunning() && !cancellable) return;
+  if (isRunning()) controller?.abort(); // it explains the cancelled request, if there was one
+  else msg("");
+  clearReview();
 };
 
 // ---------- pay ----------
@@ -392,7 +424,7 @@ async function payFromWallet(owner: string, r: Review, signal: AbortSignal): Pro
     throw new SentError(errorText(err) + ".", built.hash);
   }
   const note = await markPaid(r, r.payments, built.hash);
-  msg(`Paid ${r.payments.length} people · ${esc(r.total)} USDC. ${txLink(built.hash, "View")}${note && "<br>" + esc(note)}`, "ok");
+  msg(`Paid ${r.payments.length} people · ${esc(r.total)} USDC. ${txLink(built.hash, "View")}${note && "<br>" + esc(note)}`, "ok", !!note);
 }
 
 async function payFromVault(owner: string, r: Review, signal: AbortSignal): Promise<void> {
@@ -418,7 +450,7 @@ async function payFromVault(owner: string, r: Review, signal: AbortSignal): Prom
   notes.delete("");
   const extra = [...notes].map((n) => "<br>" + esc(n)).join("");
   if (!failure) {
-    msg(`Paid ${paid} people · ${esc(r.total)} USDC. ${links.join(", ")}${extra}`, "ok");
+    msg(`Paid ${paid} people · ${esc(r.total)} USDC. ${links.join(", ")}${extra}`, "ok", !!extra);
     return;
   }
   const check = failure instanceof SentError ? " Check " + txLink(failure.hash, "the last batch") + " before paying again." : "";
@@ -473,5 +505,6 @@ try {
   showWallet();
   await Promise.all([refreshBalance(), refreshVault(true)]);
 } catch (err) {
+  showWallet();
   showError(err);
 }

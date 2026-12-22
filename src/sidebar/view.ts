@@ -15,11 +15,16 @@ const SUB = "mt-1 flex flex-wrap items-center gap-1 text-xs [&_.coin]:size-3.5 [
 const SEGMENT = "relative cursor-pointer px-3 py-[5px] text-xs font-medium has-checked:bg-ink has-checked:text-white has-disabled:cursor-not-allowed has-disabled:opacity-40 "
   + "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink";
 
+// Grey bars in the shape of what is still loading.
+const bar = (size: string) => `<span class="block animate-pulse rounded bg-current/15 motion-reduce:animate-none ${size}"></span>`;
+export const AMOUNT_LOADING = bar("my-1 h-[22px] w-32");
+export const SMALL_LOADING = bar("my-0.5 h-3 w-24");
+
 const tool = (id: string, label: string, paths: string) =>
   `<button id="${id}" class="grid size-7 place-items-center rounded-md enabled:hover:bg-soft" title="${label}" aria-label="${label}">${icon(paths)}</button>`;
 
 export const VIEW = `
-<div class="flex min-h-screen flex-col px-3.5 py-3">
+<div class="flex min-h-screen flex-col px-3.5 py-3 has-[#msg:not([hidden])]:pb-36">
   <header class="mb-1.5 flex h-7 items-center">
     <span class="flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.01em]"><img id="logo" class="size-[22px] rounded-[5px]" alt="">ODSS</span>
     <div id="walletTools" class="ml-auto flex gap-0.5" hidden>
@@ -30,7 +35,13 @@ export const VIEW = `
   </header>
 
   <section class="py-3.5">
-    <div id="noWallet">
+    <div id="walletLoading" class="rounded-xl bg-ink px-3.5 pt-3.5 pb-3 text-white" aria-label="Loading">
+      <h2 class="${HEADING} mb-1">Wallet</h2>
+      <div class="flex h-6 items-center">${SMALL_LOADING}</div>
+      <div class="${BIG}">${AMOUNT_LOADING}</div>
+      <div class="${SUB}">${SMALL_LOADING}</div>
+    </div>
+    <div id="noWallet" hidden>
       <button id="connectBtn" class="${PRIMARY}">Connect wallet</button>
       <p class="${SUB}">Scan with a phone wallet on Testnet.</p>
     </div>
@@ -41,8 +52,8 @@ export const VIEW = `
         <button id="copyBtn" class="grid size-6 place-items-center rounded-md hover:bg-white/15" title="Copy address" aria-label="Copy wallet address">${COPY_ICON}</button>
         <span id="copied" class="text-xs" role="status"></span>
       </div>
-      <div id="usdcBal" class="${BIG}">…</div>
-      <div id="xlmBal" class="${SUB}"></div>
+      <div id="usdcBal" class="${BIG}">${AMOUNT_LOADING}</div>
+      <div id="xlmBal" class="${SUB}">${SMALL_LOADING}</div>
     </div>
   </section>
 
@@ -52,16 +63,20 @@ export const VIEW = `
         <h2 class="${HEADING}">Payroll vault</h2>
         <button id="createVaultBtn" class="${SMALL}" hidden>Create vault</button>
       </div>
-      <div id="vaultLoading" class="${SUB}">Loading…</div>
+      <div id="vaultLoading" aria-label="Loading">
+        ${SMALL_LOADING}
+        <div class="${BIG}">${AMOUNT_LOADING}</div>
+        ${bar("mt-2.5 h-[34px] w-full rounded-md")}
+      </div>
       <div id="vaultHas" hidden>
         <div id="vaultAddr" class="font-mono text-xs"></div>
-        <div id="vaultBal" class="${BIG}">…</div>
+        <div id="vaultBal" class="${BIG}"></div>
         <div class="mt-2.5 flex items-center gap-1.5">
           <input id="depositAmt" class="h-[34px] min-w-0 flex-1 rounded-md border border-edge px-2.5 tabular-nums outline-none focus:border-ink" placeholder="Amount" aria-label="Amount to deposit" inputmode="decimal">
           <button id="depositBtn" class="${PLAIN}">Deposit</button>
         </div>
       </div>
-      <div id="vaultForeign" class="text-xs" hidden></div>
+      <div id="vaultNote" class="text-xs" hidden></div>
     </section>
 
     <section class="border-t border-line py-3.5">
@@ -87,19 +102,26 @@ export const VIEW = `
     <button id="recheckBtn" class="${PLAIN} mt-2.5 w-full" hidden>Check again</button>
   </section>
 
-  <div id="msg" hidden></div>
-
   <footer class="mt-auto pt-3.5 text-center text-[11px]">Stellar Testnet</footer>
-</div>`;
+</div>
+<div id="msg" class="fixed inset-x-3 bottom-3 z-10" role="status" hidden></div>`;
 
 // ---------- parts that main.ts fills in ----------
 
-const MESSAGE = "flex items-start gap-2 rounded-md border px-2.5 py-[9px] text-xs before:flex-none *:min-w-0 *:wrap-anywhere ";
-export const MESSAGE_CLASS = {
+const MESSAGE = "flex max-h-[60vh] items-start gap-2 overflow-auto rounded-md border px-2.5 py-[9px] text-xs shadow-lg before:flex-none ";
+const MESSAGE_CLASS = {
   loading: MESSAGE + "border-line bg-soft before:mt-0.5 before:size-[11px] before:animate-spin before:rounded-full before:border-2 before:border-ink before:border-r-transparent",
-  ok: MESSAGE + "border-ink before:font-bold before:content-['✓']",
-  error: MESSAGE + "border-ink border-l-[3px] before:font-bold before:content-['!']",
+  info: MESSAGE + "border-ink bg-white before:font-bold before:content-['–']",
+  ok: MESSAGE + "border-ink bg-white before:font-bold before:content-['✓']",
+  error: MESSAGE + "border-ink bg-white border-l-[3px] before:font-bold before:content-['!']",
 };
+
+export type MessageKind = keyof typeof MESSAGE_CLASS;
+/** The message at the bottom of the sidebar. Progress has no close button: it goes away by itself. */
+export const toast = (html: string, kind: MessageKind) =>
+  `<div class="${MESSAGE_CLASS[kind]}"><span class="min-w-0 flex-1 wrap-anywhere">${html}</span>`
+  + (kind === "loading" ? "" : `<button id="msgClose" class="-my-1 -mr-1 grid size-6 flex-none place-items-center rounded-md hover:bg-soft" title="Close" aria-label="Close message">${icon('<path d="m4 4 8 8M12 4l-8 8"/>')}</button>`)
+  + "</div>";
 
 const CELL = "px-0.5 py-[5px] align-top";
 /** One payment. The values must already be escaped. */
@@ -110,3 +132,5 @@ export const totalRow = (count: number, total: string) =>
   `<tr class="border-t border-ink font-semibold"><td class="${CELL}"></td><td class="${CELL}">${count} ${count === 1 ? "row" : "rows"}</td><td class="${CELL} text-right whitespace-nowrap tabular-nums">${total} USDC</td></tr>`;
 export const problemItem = (text: string, serious: boolean) =>
   `<li class="relative py-0.5 pl-3.5 before:absolute before:left-0 ${serious ? "before:font-bold before:content-['!']" : "before:content-['–']"}">${text}</li>`;
+export const REVIEW_LOADING = `<tr class="border-b border-line last:border-0"><td class="${CELL} w-6">${bar("my-0.5 h-3 w-3")}</td><td class="${CELL}">${bar("my-0.5 h-3 w-24")}${bar("mt-1.5 mb-0.5 h-2.5 w-20")}</td>`
+  .concat(`<td class="${CELL}">${bar("my-0.5 ml-auto h-3 w-10")}</td></tr>`).repeat(3);

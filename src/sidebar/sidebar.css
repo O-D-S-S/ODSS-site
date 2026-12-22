@@ -19,3 +19,8 @@
   a { @apply underline underline-offset-2; }
   button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-40; }
 }
+
+/* Placeholder in Sidebar.html until the code has loaded. */
+@layer components {
+  #app:empty { @apply mx-3.5 mt-[54px] h-[118px] animate-pulse rounded-xl bg-line motion-reduce:animate-none; }
+}
