@@ -4,6 +4,7 @@ import {
   buildPayrollTx, checkOnChain, checkSigned, CONFIG, describeTx, errorText, getWalletBalances, isValidAddress, normalizeAmount, parseTx,
   shortAddress, sleep, submitPayroll, toStroops, validateRows, verifyOnChain, type BuiltTx, type Payment, type Problem,
 } from "../shared/payroll.ts";
+import { UPDATED } from "../shared/legal.ts";
 import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
@@ -207,6 +208,44 @@ async function refreshBalance(): Promise<void> {
   }
 }
 
+// ---------- terms ----------
+
+const TERMS_KEY = "odss_terms";
+const termsFor = (address: string) => address + " " + UPDATED;
+
+// Browser storage can be blocked; then the question is simply asked again next time.
+function termsAccepted(address: string): boolean {
+  try {
+    return localStorage.getItem(TERMS_KEY) === termsFor(address);
+  } catch {
+    return false;
+  }
+}
+
+function rememberTerms(address: string | null): void {
+  try {
+    if (address) localStorage.setItem(TERMS_KEY, termsFor(address));
+    else localStorage.removeItem(TERMS_KEY);
+  } catch { /* storage is blocked */ }
+}
+
+/** Resolves to true once the terms are accepted for `address`. Closing the panel with Esc declines. */
+function acceptTerms(address: string): Promise<boolean> {
+  if (termsAccepted(address)) return Promise.resolve(true);
+  const dialog = $<HTMLDialogElement>("termsPanel");
+  return new Promise((resolve) => {
+    dialog.returnValue = "";
+    dialog.onclose = () => {
+      const accepted = dialog.returnValue === "accept";
+      if (accepted) rememberTerms(address);
+      resolve(accepted);
+    };
+    dialog.showModal();
+  });
+}
+
+const DECLINED = "Wallet disconnected. You need to accept the terms to use ODSS.";
+
 const askToScan = () => workingWithCancel("Scan the QR code with your wallet app…");
 
 const connect = () => run(async (signal) => {
@@ -214,6 +253,11 @@ const connect = () => run(async (signal) => {
   const w = await wallets();
   const address = await w.connectWallet(signal, askToScan);
   if (!isValidAddress(address)) throw new Error("The wallet returned an invalid address");
+  msg("");
+  if (!(await acceptTerms(address))) {
+    await forgetWallet();
+    return msg(DECLINED, "info");
+  }
   wallet = (await sheet("saveWallet", address, w.WALLET_ID)).wallet;
   clearReview();
   showWallet();
@@ -221,15 +265,18 @@ const connect = () => run(async (signal) => {
   await Promise.all([refreshVault(true), refreshBalance()]);
 });
 
-const disconnect = () => run(async () => {
+async function forgetWallet(): Promise<void> {
   await sheet("saveWallet", null);
+  rememberTerms(null);
   wallet = null;
   clearReview();
   showWallet();
   msg("");
   // Best effort: the saved address is already gone even if WalletConnect can't be reached.
   await wallets().then((w) => w.disconnectWallet()).catch(() => {});
-});
+}
+
+const disconnect = () => run(forgetWallet);
 
 // ---------- vault ----------
 
@@ -569,6 +616,10 @@ updateButtons();
 try {
   wallet = (await sheet("getState")).wallet;
   showWallet();
+  if (wallet && !(await acceptTerms(wallet))) {
+    await run(forgetWallet);
+    msg(DECLINED, "info");
+  }
   await Promise.all([refreshBalance(), refreshVault(true)]);
 } catch (err) {
   showWallet();

@@ -31,6 +31,7 @@ export default function Install() {
       <ol>
         <li>Set your phone wallet to <b>Testnet</b> and make sure it has test XLM and a USDC trustline.</li>
         <li>Click <b>Connect wallet</b> in the ODSS sidebar and scan the QR code with a wallet that supports WalletConnect.</li>
+        <li>Read and accept the terms of service and privacy policy when the sidebar asks.</li>
         <li>Click <b>Review selected rows</b>, check every recipient and amount, then approve on your phone.</li>
         <li>After confirmation, ODSS writes the transaction link back to the sheet.</li>
       </ol>

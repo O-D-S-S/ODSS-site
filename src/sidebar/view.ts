@@ -120,6 +120,14 @@ export const VIEW = `
     <button id="moveSubmit" class="${PRIMARY} mt-3 h-10"></button>
   </form>
 </dialog>
+<dialog id="termsPanel" class="slide-up fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none rounded-t-2xl bg-white text-ink" aria-labelledby="termsTitle">
+  <form method="dialog" class="px-4 pt-3.5 pb-4">
+    <h2 id="termsTitle" class="text-[15px] font-semibold">Accept the terms to continue</h2>
+    <p class="mt-1.5 text-xs">Please read the <a href="https://odss.beaconmcu.space/terms" target="_blank" rel="noreferrer">terms of service</a> and <a href="https://odss.beaconmcu.space/privacy" target="_blank" rel="noreferrer">privacy policy</a>. By clicking Accept, you agree to the terms and confirm you have read the privacy policy.</p>
+    <button value="accept" class="${PRIMARY} mt-3 h-10">Accept and continue</button>
+    <button value="decline" class="${PLAIN} mt-1.5 h-10 w-full">Decline and disconnect</button>
+  </form>
+</dialog>
 <div id="msg" class="fixed inset-x-3 bottom-3 z-10" role="status" hidden></div>`;
 
 // ---------- parts that main.ts fills in ----------
