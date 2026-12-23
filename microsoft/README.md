@@ -29,8 +29,8 @@ You need Node 22.18 or newer. In PowerShell, from this folder (`site/microsoft`)
 
 4. Open https://localhost:3000 in the same browser. It should say that ODSS runs inside Excel, with no certificate warning.
 5. Open a workbook at https://excel.cloud.microsoft, choose **Home > Add-ins > More Add-ins** (or **More Settings**), then
-   **My Add-ins > Upload My Add-in**, and pick `manifest.xml` from this folder.
-6. Click **ODSS payroll** on the Home tab.
+   **My Add-ins > Upload My Add-in**, and pick `manifest.local.xml` from this folder.
+6. Click **ODSS payroll (local)** on the Home tab.
 
 If the pane stays blank, the browser may be blocking the page's access to this computer. Look for a "local network" permission
 in the site settings, allow it and reload. The browser forgets an uploaded add-in when its site data is cleared; upload it again.
@@ -44,7 +44,8 @@ each paid row, and skips rows marked there as paid.
 
 | Path | What |
 |---|---|
-| `manifest.xml` | What you upload to Excel. It points to `https://localhost:3000`. |
+| `manifest.xml` | Upload this to Excel for the live add-in. It points to `https://microsoft.odss.beaconmcu.space`. |
+| `manifest.local.xml` | Upload this to Excel for `npm start`. It points to `https://localhost:3000`. |
 | `src/sheet.ts` | Reads the highlighted rows and marks them paid: the Excel version of `apps-script/Code.js`. |
 | `src/main.ts` | Starts Office, then the shared sidebar. |
 | `src/pane.css` | Lays the sidebar out for Excel's pane: both cards next to each other above 500px, tighter below 270px, never stretched. Lists the pane widths Microsoft documents. |
@@ -63,11 +64,16 @@ Different from Google Sheets:
 
 ## Letting other people use it
 
-`localhost` works only on this computer. For others, host it on Vercel as a second project from the same repository as the site:
+Give them `manifest.xml`. They upload it the same way as in step 5 and need nothing else: it opens the live add-in at
+https://microsoft.odss.beaconmcu.space. It has its own Id, so you can have it and the local one in Excel together.
+
+The live add-in is a second Vercel project from the same repository as the site. Its settings:
 
 1. Set **Root Directory** to `microsoft` and keep **Include files outside the root directory** on: the build uses the site's code and packages.
 2. Add `VITE_WC_PROJECT_ID` under **Settings > Environment Variables**.
-3. After the deploy, replace every `https://localhost:3000` in `manifest.xml` with the new address, and allow that address in the
-   WalletConnect dashboard if its list of allowed domains is not empty.
+3. If the list of allowed domains in the WalletConnect dashboard is not empty, add `https://microsoft.odss.beaconmcu.space`
+   (and `https://localhost:3000` for `npm start`).
+
+If the address changes, replace it in `manifest.xml` and `scripts/unit.test.ts`, then upload the manifest again.
 
 The site's own Vercel project can't host it: its headers stop Microsoft from showing the page in a frame.

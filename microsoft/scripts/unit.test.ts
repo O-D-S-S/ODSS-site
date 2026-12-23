@@ -91,10 +91,26 @@ test("sheet numbers are exact integers and differ between sheets", () => {
   assert.ok(ids.every(Number.isSafeInteger));
 });
 
-test("the manifest's names and files all exist", () => {
-  const xml = readFileSync(join(import.meta.dirname, "../manifest.xml"), "utf8");
+const LIVE = "https://microsoft.odss.beaconmcu.space";
+const LOCAL = "https://localhost:3000";
+const manifest = (file: string) => readFileSync(join(import.meta.dirname, "..", file), "utf8");
+
+for (const [name, address] of [["manifest.xml", LIVE], ["manifest.local.xml", LOCAL]] as const) test(`${name}: names and files all exist`, () => {
+  const xml = manifest(name);
   const defined = new Set([...xml.matchAll(/<bt:\w+ id="([^"]+)"/g)].map((m) => m[1]));
   for (const [, id] of xml.matchAll(/resid="([^"]+)"/g)) assert.ok(defined.has(id), id);
   for (const [, id] of xml.matchAll(/resid="([^"]+)"/g)) assert.ok(id!.length <= 32, id);
-  for (const [, file] of xml.matchAll(/https:\/\/localhost:3000\/(icon[^"]+)/g)) assert.ok(existsSync(join(import.meta.dirname, "../public", file!)), file);
+  const files = [...xml.matchAll(/"(https:[^"]+)\/(icon[^"/]+|index\.html)"/g)];
+  assert.equal(files.length, 7);
+  for (const [, base, file] of files) {
+    assert.equal(base, address);
+    assert.ok(existsSync(join(import.meta.dirname, file === "index.html" ? ".." : "../public", file!)), file);
+  }
+});
+
+test("the two manifests differ only in address, Id and names", () => {
+  const same = (xml: string) => xml.replace(/<!--.*?-->/, "").replace(/<Id>.*?<\/Id>/, "").replaceAll(LIVE, LOCAL).replaceAll("ODSS payroll (local)", "ODSS payroll").replace('"ODSS local"', '"ODSS"');
+  const id = (xml: string) => /<Id>(.*?)<\/Id>/.exec(xml)![1];
+  assert.equal(same(manifest("manifest.xml")), same(manifest("manifest.local.xml")));
+  assert.notEqual(id(manifest("manifest.xml")), id(manifest("manifest.local.xml")));
 });

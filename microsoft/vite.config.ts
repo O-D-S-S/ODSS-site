@@ -46,7 +46,7 @@ export default defineConfig(({ mode, isPreview }) => {
     envDir: siteDir,
     plugins: [excelSidebar(), tailwindcss()],
     build: { chunkSizeWarningLimit: 1000 },
-    // This port is the one in manifest.xml.
+    // This port is the one in manifest.local.xml.
     preview: { port: 3000, strictPort: true, headers: { "Cache-Control": "no-store" }, ...(isPreview ? { https: certificate() } : {}) },
   };
 });

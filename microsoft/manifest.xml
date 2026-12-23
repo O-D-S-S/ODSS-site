@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- ODSS for Excel, served from this computer (npm start). To host it elsewhere, replace every https://localhost:3000. -->
+<!-- ODSS for Excel, served from the live site. For npm start, upload manifest.local.xml instead. -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
-  <Id>4454827d-9f7c-4b70-bb5b-4821615e716e</Id>
+  <Id>06a84472-466a-4f5d-b3e9-f62505801454</Id>
   <Version>1.0.0.0</Version>
   <ProviderName>ODSS</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="ODSS payroll"/>
   <Description DefaultValue="Pay your team in USDC on Stellar Testnet from the rows you highlight in Excel."/>
-  <IconUrl DefaultValue="https://localhost:3000/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="https://localhost:3000/icon-64.png"/>
+  <IconUrl DefaultValue="https://microsoft.odss.beaconmcu.space/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://microsoft.odss.beaconmcu.space/icon-64.png"/>
   <SupportUrl DefaultValue="https://odss.beaconmcu.space/support"/>
   <Hosts>
     <Host Name="Workbook"/>
@@ -19,7 +19,7 @@
     </Sets>
   </Requirements>
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://localhost:3000/index.html"/>
+    <SourceLocation DefaultValue="https://microsoft.odss.beaconmcu.space/index.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
@@ -64,12 +64,12 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://localhost:3000/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="https://localhost:3000/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="https://localhost:3000/icon-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="https://microsoft.odss.beaconmcu.space/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="https://microsoft.odss.beaconmcu.space/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="https://microsoft.odss.beaconmcu.space/icon-80.png"/>
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Pane.Url" DefaultValue="https://localhost:3000/index.html"/>
+        <bt:Url id="Pane.Url" DefaultValue="https://microsoft.odss.beaconmcu.space/index.html"/>
         <bt:Url id="LearnMore.Url" DefaultValue="https://odss.beaconmcu.space/support"/>
       </bt:Urls>
       <bt:ShortStrings>
