@@ -99,6 +99,7 @@ export const VIEW = `
     </div>
     <div class="mt-1 max-h-60 overflow-auto"><table class="w-full text-xs"><tbody id="payTable"></tbody></table></div>
     <ul id="problems" class="mt-2 text-xs"></ul>
+    <label id="confirmRow" class="mt-2.5 flex cursor-pointer items-start gap-2 text-xs font-medium" hidden><input type="checkbox" id="confirmBox" class="mt-0.5 size-3.5 flex-none accent-ink">I checked the rows marked ! above and want to pay them.</label>
     <button id="payBtn" class="${PRIMARY} mt-2.5" disabled>Pay</button>
     <button id="recheckBtn" class="${PLAIN} mt-2.5 w-full" hidden>Check again</button>
   </section>

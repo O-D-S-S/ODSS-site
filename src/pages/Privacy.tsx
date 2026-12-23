@@ -38,10 +38,16 @@ export default function Privacy() {
 
       <h3>What ODSS reads</h3>
       <p>
-        ODSS reads your sheet when you click Review selected rows or Check again. The add-on's code, running on
+        ODSS reads your sheet when you click Review selected rows or Check again, and when it records a payment. The add-on's code, running on
         Google's servers, reads the header row to find the right columns, then the block of cells that holds the rows
         you highlighted. It passes only these to the sidebar in your browser: the name, wallet address, amount and
-        payment status of each highlighted row, the row and column numbers, and the sheet's name and ID number.
+        payment status of each highlighted row, whether a filter hides it, the row and column numbers, and the sheet's name and ID
+        number.
+      </p>
+      <p>
+        To warn you before you pay someone twice, that code also reads the wallet address and "ODSS tx" columns of the whole
+        sheet. It passes on only the row and payment status of an earlier payment to a wallet you highlighted. When it
+        records a payment, it checks that each row still holds the wallet that was paid.
       </p>
 
       <h3>What ODSS writes</h3>
@@ -60,6 +66,7 @@ export default function Privacy() {
       <p>ODSS uses the rows you highlight only to do what you ask in the sidebar:</p>
       <ul>
         <li>show you the list of people and amounts to review;</li>
+        <li>warn you about rows that may already have been paid;</li>
         <li>check that each wallet address is valid and can receive the payment;</li>
         <li>build the transaction that you approve in your wallet;</li>
         <li>record the finished payment in your sheet.</li>

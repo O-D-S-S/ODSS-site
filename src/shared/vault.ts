@@ -12,6 +12,7 @@ export const VAULT = {
   // Testnet USDC's Stellar Asset Contract (Circle's issuer GBBD47…LFLA5).
   tokenId: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   maxPaymentsPerCall: 50, // must match MAX_PAYMENTS in the contract
+  maxFeeStroops: 50_000_000n, // 5 XLM; a full 50-row payment costs about 0.04
   maxRows: 200, // at most 4 vault calls (4 wallet approvals) per payroll run
 };
 
@@ -97,10 +98,12 @@ async function prepare(wallet: string, op: Operation, account?: Account): Promis
     .build();
   try {
     const prepared = await rpc().prepareTransaction(tx);
-    return { xdr: prepared.toXDR(), hash: txHash(prepared as S.Transaction) };
+    // The RPC server sets the resource fee, so don't accept just any amount.
+    if (BigInt(prepared.fee) <= VAULT.maxFeeStroops) return { xdr: prepared.toXDR(), hash: txHash(prepared as S.Transaction) };
   } catch (err) {
     throw new Error(simErrorMessage(err));
   }
+  throw new Error("The network fee is unusually high, so nothing was sent. Try again later.");
 }
 
 /** Transaction that deploys the wallet's vault, owned by the wallet. */

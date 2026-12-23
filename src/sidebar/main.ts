@@ -91,10 +91,14 @@ function showError(err: unknown): void {
 
 const isRunning = () => running !== null;
 
+/** Rows that may be a second payment need the box ticked first. */
+const needsConfirm = (r: Review) => r.problems.some((p) => p.confirm);
+const confirmed = (r: Review) => !needsConfirm(r) || input("confirmBox").checked;
+
 function updateButtons(): void {
   const busy = isRunning();
   for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "updateVaultBtn", "depositBtn", "withdrawBtn"]) button(id).disabled = busy;
-  button("payBtn").disabled = busy || !review?.canPay;
+  button("payBtn").disabled = busy || !review?.canPay || !confirmed(review);
   // These stay on while a request can still be cancelled: using one cancels it first.
   for (const id of ["connectBtn", "changeBtn", "disconnectBtn", "backBtn"]) button(id).disabled = busy && !cancellable;
 }
@@ -414,9 +418,11 @@ function submitMove(): void {
 function renderReview(r: Review): void {
   const rows = r.payments.map((p) => paymentRow(p.row, esc(p.name), esc(p.address), esc(shortAddress(p.address)), esc(p.amount)));
   $("payTable").innerHTML = rows.length ? rows.join("") + totalRow(rows.length, esc(r.total)) : "";
-  $("problems").innerHTML = r.problems.map((p) => problemItem((p.row ? "Row " + p.row + ": " : "") + esc(p.message), !p.warning && !p.skipped)).join("");
+  $("problems").innerHTML = r.problems.map((p) => problemItem((p.row ? "Row " + p.row + ": " : "") + esc(p.message), p.confirm || (!p.warning && !p.skipped))).join("");
   $("reviewTitle").textContent = "Pay from " + r.mode;
   $("payBtn").textContent = r.canPay ? "Pay " + r.total + " USDC" : "Pay";
+  input("confirmBox").checked = false;
+  show("confirmRow", r.canPay && needsConfirm(r));
   show("payBtn", r.canPay);
   show("recheckBtn", !r.canPay);
   show("mainView", false);
@@ -457,6 +463,15 @@ async function buildReview(owner: string): Promise<Review> {
       : { row: null, message: "Row 1 needs headers named Name, Wallet address and Amount. ODSS did not find both an address and an amount header." });
   }
   problems.push(...v.problems);
+  const hidden = new Set(rows.filter((r) => r.hidden).map((r) => r.row));
+  for (const p of v.payments) {
+    const before = sel.paidBefore?.[p.address];
+    if (before) {
+      const date = /\d{4}-\d{2}-\d{2}/.exec(before.status)?.[0];
+      problems.push({ row: p.row, warning: true, confirm: true, message: "this wallet was already paid in row " + before.row + (date ? " on " + date : "") });
+    }
+    if (hidden.has(p.row)) problems.push({ row: p.row, warning: true, confirm: true, message: "hidden by a filter (still included)" });
+  }
 
   if (v.payments.length) {
     const [chain, vault] = await Promise.all([checkOnChain(owner, v.payments), mode === "vault" ? getVault(owner) : null]);
@@ -479,7 +494,7 @@ function showReviewLoading(): void {
   $("reviewTitle").textContent = "Pay from " + (input("fromVault").checked ? "vault" : "wallet");
   $("payTable").innerHTML = REVIEW_LOADING;
   $("problems").innerHTML = "";
-  for (const id of ["payBtn", "recheckBtn", "mainView"]) show(id, false);
+  for (const id of ["confirmRow", "payBtn", "recheckBtn", "mainView"]) show(id, false);
   show("review", true);
 }
 
@@ -513,7 +528,7 @@ const back = () => {
 /** Writes the transaction link into the sheet. The payment is already final, so a failure here is only a note. */
 async function markPaid(r: Review, payments: Payment[], hash: string): Promise<string> {
   try {
-    return (await sheet("markPaid", r.sheetId, payments.map((p) => p.row), hash)).note ?? "";
+    return (await sheet("markPaid", r.sheetId, payments.map((p) => p.row), hash, payments.map((p) => p.address))).note ?? "";
   } catch (err) {
     return "The payment went through, but the sheet could not be updated (" + errorText(err) + "). Don't pay these rows again.";
   }
@@ -539,6 +554,12 @@ async function payFromWallet(owner: string, r: Review, signal: AbortSignal): Pro
 
 async function payFromVault(owner: string, r: Review, signal: AbortSignal): Promise<void> {
   const batches = await buildVaultPayTxs(owner, r.payments, r.sheetId, r.vaultVersion);
+  for (const b of batches) {
+    const d = describeVaultTx(parseTx(b.xdr));
+    const same = d.kind === "vault-pay" && d.payments.length === b.payments.length
+      && d.payments.every((p, i) => p.destination === b.payments[i]!.address && p.amount === b.payments[i]!.amount);
+    if (!same) throw new Error("The transaction does not match the reviewed rows.");
+  }
   const links: string[] = [];
   const notes = new Set<string>();
   let paid = 0;
@@ -569,7 +590,7 @@ async function payFromVault(owner: string, r: Review, signal: AbortSignal): Prom
 
 const pay = () => run(async (signal) => {
   const r = review;
-  if (!wallet || !r?.canPay) return;
+  if (!wallet || !r?.canPay || !confirmed(r)) return;
   working("Preparing…");
   try {
     await (r.mode === "vault" ? payFromVault : payFromWallet)(wallet, r, signal);
@@ -622,6 +643,7 @@ $("recheckBtn").onclick = reviewRows;
 $("backBtn").onclick = back;
 $("copyBtn").onclick = copyAddress;
 $("payBtn").onclick = pay;
+$("confirmBox").onchange = updateButtons;
 for (const id of ["fromVault", "fromWallet"]) $(id).onchange = clearReview;
 
 updateButtons();

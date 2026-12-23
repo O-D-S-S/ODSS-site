@@ -7,14 +7,15 @@ export type Selection = {
   sheetName: string;
   headerDetected: boolean;
   columns: { name: number | null; address: number; amount: number };
-  rows: (SheetRow & { status?: unknown })[];
+  rows: (SheetRow & { status?: unknown; hidden?: boolean })[];
+  paidBefore?: Record<string, { row: number; status: string }>; // missing with an older Code.js
 };
 
 type SheetApi = {
   getState(): SavedWallet;
   saveWallet(address: string | null, kind?: string): SavedWallet;
   getSelectedPayments(): Selection;
-  markPaid(sheetId: number, rows: number[], hash: string): { written: number; note?: string };
+  markPaid(sheetId: number, rows: number[], hash: string, addresses: string[]): { written: number; note?: string };
 };
 
 type Runner = {

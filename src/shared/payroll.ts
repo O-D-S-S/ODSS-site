@@ -20,7 +20,7 @@ export const CONFIG = {
 
 export type SheetRow = { row: number; name?: unknown; address?: unknown; amount?: unknown };
 export type Payment = { row: number; name: string; address: string; amount: string };
-export type Problem = { row: number | null; message: string; warning?: boolean; skipped?: boolean };
+export type Problem = { row: number | null; message: string; warning?: boolean; skipped?: boolean; confirm?: boolean };
 export type Balances = { exists: boolean; xlm: string; usdc: string | null; hasTrustline: boolean };
 export type BuiltTx = { xdr: string; hash: string };
 export type Validated = { payments: Payment[]; problems: Problem[]; totalStroops: bigint; total: string };
@@ -60,7 +60,10 @@ export function normalizeAmount(value: unknown): { amount: string; stroops: bigi
     if (!isFinite(value)) return { error: "amount is not a number" };
     s = value.toFixed(7);
   } else {
-    s = String(value ?? "").trim().replace(/[,\s]/g, "").replace(/^\$/, "").replace(/USDC$/i, "");
+    s = String(value ?? "").trim().replace(/^\$/, "").replace(/USDC$/i, "").trim();
+    // Commas and spaces only as thousands separators: "1,5" may mean 1.5, so never read it as 15.
+    if (/^\d{1,3}([,\s]\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/[,\s]/g, "");
+    else if (/\d[,\s]/.test(s)) return { error: "amount '" + value + "' is unclear; write it like 1250.50" };
   }
   if (s === "") return { error: "amount is empty" };
   if (!/^\d+(\.\d+)?$/.test(s)) return { error: "amount '" + value + "' is not a positive number" };
@@ -106,7 +109,7 @@ export function validateRows(rows: SheetRow[], payerAddress?: string, opts: { ma
       continue;
     }
     const first = seen.get(address);
-    if (first !== undefined) problems.push({ row: r.row, message: "same address as row " + first + " (still included)", warning: true });
+    if (first !== undefined) problems.push({ row: r.row, message: "same address as row " + first + " (still included)", warning: true, confirm: true });
     else seen.set(address, r.row);
     total += a.stroops;
     payments.push({ row: r.row, name, address, amount: a.amount });
