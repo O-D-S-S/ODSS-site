@@ -1,0 +1,55 @@
+/* Excel's pane widths, from Microsoft's Office.TaskPane.setWidth reference:
+   default 320px (Windows), 270px (Mac), 350px (web); range 86px to half the window (Windows), 270px to half the window (Mac), 350 to 500px (web).
+   Nothing stretches past 350px, the widest default. */
+#movePanel, #termsPanel { max-width: 350px; }
+#msg { left: auto; width: max-content; max-width: min(326px, 100% - 24px); } /* bottom right, only as wide as its text; 326px is 350px less its 12px gap on each side */
+
+@media (width <= 500px) {
+  #app > div:first-child { max-width: 350px; }
+  #msg { left: 12px; margin-inline: auto; } /* centered */
+}
+
+/* Wider than the web's maximum, so Windows and Mac only: both cards on the left, Deposit and Withdraw in the right corner.
+   A card is at most 292px, its size in Windows' default 320px pane. */
+@media (width > 500px) {
+  #app > div:first-child { position: relative; }
+  #hasWallet { padding-right: 78px; } /* room for Deposit and Withdraw */
+  #cards { width: auto; grid-template-columns: repeat(2, minmax(0, 292px)); translate: none; transition: none; }
+  #walletArrow, #vaultArrow, #hasWallet > div:last-child { display: none; }
+  #moveButtons { position: absolute; top: 60px; right: 14px; flex-direction: column; gap: 8px; padding: 0; }
+  #walletLoading, #noWallet, #mainView > section { max-width: 292px; }
+  #review { max-width: 598px; } /* the two cards and the gap between them */
+  #reviewBtn { width: auto; }
+
+  /* Deposit, Withdraw and the terms: a pop-up in the middle, instead of sliding up from the bottom. */
+  #movePanel, #termsPanel { inset: 0; height: fit-content; margin: auto; border-radius: 16px; opacity: 0; translate: 0 8px; transition: opacity .2s, translate .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+  #movePanel[open], #termsPanel[open] { opacity: 1; translate: 0 0; }
+  @starting-style {
+    #movePanel[open], #termsPanel[open] { opacity: 0; translate: 0 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #movePanel, #termsPanel { transition: none; } }
+}
+
+/* Narrower than the smallest default, only possible on Windows: packed tighter. */
+@media (width < 270px) {
+  body { overflow-wrap: anywhere; }
+  #app > div:first-child { padding-inline: 4px; }
+  header { height: auto !important; flex-wrap: wrap; row-gap: 4px; }
+  #walletTools { gap: 0; margin-left: auto; }
+  #walletTools button { width: 21px; }
+  #walletCard, #vaultCard, #walletLoading { padding-inline: 6px; }
+  #walletArrow, #vaultArrow { top: 6px; right: 6px; }
+  #hasWallet h2 { padding-top: 22px; }
+  #walletCard > div:first-of-type, #vaultAddr { height: auto; flex-wrap: wrap; }
+  #usdcBal, #vaultBal { flex-wrap: wrap; font-size: 16px; }
+  #moveButtons { flex-wrap: wrap; gap: 8px; }
+  #mainView > section > div, #review > div:first-child { height: auto; flex-wrap: wrap; gap: 4px; }
+  [role="radiogroup"] { flex-wrap: wrap; }
+  #connectBtn, #createVaultBtn, #updateVaultBtn, #reviewBtn, #payBtn, #recheckBtn, #moveSubmit, #termsPanel button { height: auto; padding: 8px 4px; line-height: 1.2; }
+  #moveForm, #termsPanel form { padding-inline: 6px; }
+  #moveForm > div { height: auto; flex-wrap: wrap; }
+  #moveAmt { flex-basis: 100%; }
+  #msg { inset-inline: 4px; max-width: calc(100% - 8px); }
+  #msg > div { flex-wrap: wrap; gap: 4px; padding: 6px; }
+  #msg > div > span { flex-basis: 100%; }
+}

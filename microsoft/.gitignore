@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vercel/
+*.tsbuildinfo
+
+# Settings and secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Local certificates and keys
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+
+# Logs, editor and system files
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

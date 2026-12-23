@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ODSS payroll</title>
+  <!-- office.js removes these two functions; src/main.ts puts them back for WalletConnect. -->
+  <script>window.odssHistory = { pushState: history.pushState, replaceState: history.replaceState };</script>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

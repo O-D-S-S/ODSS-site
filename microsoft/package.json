@@ -1,0 +1,24 @@
+{
+  "name": "odss-excel",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "certs": "office-addin-dev-certs install",
+    "typecheck": "tsc",
+    "build": "tsc && vite build",
+    "start": "vite build && vite preview",
+    "test": "node --test scripts/unit.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/office-js": "1.0.618",
+    "office-addin-dev-certs": "3.0.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}
