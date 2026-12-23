@@ -140,10 +140,9 @@ function clearReview(): void {
 
 // ---------- wallet and vault cards ----------
 
-let card: Mode = "wallet"; // the card in view
+let card: Mode = "wallet"; // the card in view; the other one is inert, which also hides it
 function showCard(which: Mode): void {
   card = which;
-  $("cards").dataset.card = which;
   $("walletCard").inert = which !== "wallet";
   $("vaultCard").inert = which !== "vault";
   const label = which === "wallet" ? "Show payroll vault" : "Show wallet";

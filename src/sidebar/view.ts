@@ -14,7 +14,7 @@ const SMALL = "h-7 rounded-md border border-edge bg-white px-2.5 text-xs leading
 const HEADING = "text-[13px] font-semibold";
 const BIG = "mt-0.5 flex items-center gap-1.5 text-2xl leading-tight font-medium tracking-[-0.02em] tabular-nums [&_.coin]:size-5 [&_.coin]:flex-none";
 const SUB = "mt-1 flex flex-wrap items-center gap-1 text-xs [&_.coin]:size-3.5 [&_.coin]:flex-none";
-const CARD = "w-full flex-none rounded-xl bg-ink px-3.5 pt-3.5 pb-3 text-white";
+const CARD = "min-w-0 rounded-xl bg-ink px-3.5 pt-3.5 pb-3 text-white";
 const SEGMENT = "relative cursor-pointer px-3 py-[5px] text-xs font-medium has-checked:bg-ink has-checked:text-white has-disabled:cursor-not-allowed has-disabled:opacity-40 "
   + "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink";
 
@@ -51,9 +51,9 @@ export const VIEW = `
       <button id="connectBtn" class="${PRIMARY}">Connect wallet</button>
       <p class="${SUB}">Scan with a phone wallet on Testnet.</p>
     </div>
-    <div id="hasWallet" class="relative overflow-hidden rounded-xl" hidden>
-      <div id="cards" class="flex transition-transform duration-300 motion-reduce:transition-none data-[card=vault]:-translate-x-full">
-        <div id="walletCard" class="${CARD} [&_.mark]:stroke-ink">
+    <div id="hasWallet" class="relative" hidden>
+      <div class="grid *:[grid-area:1/1]">
+        <div id="walletCard" class="${CARD} inert:invisible [&_.mark]:stroke-ink">
           <h2 class="${HEADING} mb-1">Wallet</h2>
           <div class="flex h-6 items-center gap-1">
             <span id="walletAddr" class="font-mono text-xs"></span>
@@ -63,7 +63,7 @@ export const VIEW = `
           <div id="usdcBal" class="${BIG}">${AMOUNT_LOADING}</div>
           <div id="xlmBal" class="${SUB}">${SMALL_LOADING}</div>
         </div>
-        <div id="vaultCard" class="${CARD}">
+        <div id="vaultCard" class="${CARD} inert:invisible" inert>
           <h2 class="${HEADING} mb-1">Payroll vault</h2>
           <div id="vaultLoading" aria-label="Loading">
             <div class="flex h-6 items-center">${SMALL_LOADING}</div>
@@ -91,7 +91,7 @@ export const VIEW = `
       ${moveButton("withdrawBtn", "Withdraw", '<path d="M8 9.5v-7M5 5.5l3-3 3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/>')}
     </div>
 
-    <section class="border-t border-line py-3.5">
+    <section class="py-3.5">
       <div class="mb-2.5 flex items-center justify-between">
         <h2 class="${HEADING}">Pay</h2>
         <div class="inline-flex overflow-hidden rounded-md border border-edge" role="radiogroup" aria-label="Pay from">
