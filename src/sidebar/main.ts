@@ -5,7 +5,7 @@ import {
   shortAddress, sleep, submitPayroll, toStroops, validateRows, verifyOnChain, type BuiltTx, type Payment, type Problem,
 } from "../shared/payroll.ts";
 import { UPDATED } from "../shared/legal.ts";
-import { buildCreateVaultTx, buildDepositTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
+import { buildCreateVaultTx, buildDepositTx, buildUpgradeVaultTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
 import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
@@ -13,7 +13,7 @@ import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_L
 const NET = CONFIG.network;
 
 type Mode = "vault" | "wallet";
-type Review = { mode: Mode; sheetId: number; payments: Payment[]; problems: Problem[]; total: string; canPay: boolean };
+type Review = { mode: Mode; sheetId: number; vaultVersion: number; payments: Payment[]; problems: Problem[]; total: string; canPay: boolean };
 
 let wallet: string | null = null;
 let review: Review | null = null;
@@ -93,7 +93,7 @@ const isRunning = () => running !== null;
 
 function updateButtons(): void {
   const busy = isRunning();
-  for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "depositBtn", "withdrawBtn"]) button(id).disabled = busy;
+  for (const id of ["reviewBtn", "recheckBtn", "createVaultBtn", "updateVaultBtn", "depositBtn", "withdrawBtn"]) button(id).disabled = busy;
   button("payBtn").disabled = busy || !review?.canPay;
   // These stay on while a request can still be cancelled: using one cancels it first.
   for (const id of ["connectBtn", "changeBtn", "disconnectBtn", "backBtn"]) button(id).disabled = busy && !cancellable;
@@ -283,7 +283,7 @@ const disconnect = () => run(forgetWallet);
 async function refreshVault(pickDefault = false): Promise<void> {
   const address = wallet;
   if (!address) return;
-  for (const id of ["createVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
+  for (const id of ["createVaultBtn", "updateVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
   show("vaultLoading", true);
   vaultUsdc = undefined;
   try {
@@ -296,6 +296,7 @@ async function refreshVault(pickDefault = false): Promise<void> {
       show("vaultNote", true);
     } else {
       show("vaultHas", true);
+      show("updateVaultBtn", v.version < VAULT.version);
       vaultUsdc = v.balance;
       $("vaultAddr").innerHTML = `<a href="https://stellar.expert/explorer/${NET.name}/contract/${v.id}" target="_blank" title="${v.id}">${esc(shortAddress(v.id))}</a>`;
       $("vaultBal").innerHTML = amountWith("USDC", v.balance);
@@ -341,6 +342,14 @@ const createVault = () => run(async (signal) => {
   await sendVaultTx(wallet, await buildCreateVaultTx(wallet), "create-vault", "your new vault", signal);
   msg("Vault created.", "ok");
   await refreshVault(true);
+});
+
+const updateVault = () => run(async (signal) => {
+  if (!wallet) return;
+  working("Preparing…");
+  await sendVaultTx(wallet, await buildUpgradeVaultTx(wallet), "vault-upgrade", "the vault update", signal);
+  msg("Vault updated.", "ok");
+  await refreshVault();
 });
 
 // ---------- deposit and withdraw ----------
@@ -435,6 +444,7 @@ async function buildReview(owner: string): Promise<Review> {
   if (empty) throw new Error(empty);
   const mode: Mode = input("fromVault").checked ? "vault" : "wallet";
   const problems: Problem[] = [];
+  let vaultVersion = 0;
   const rows = sel.rows.filter((r) => {
     const paid = isPaid(r.status);
     if (paid) problems.push({ row: r.row, message: "already paid, skipped", skipped: true });
@@ -453,6 +463,7 @@ async function buildReview(owner: string): Promise<Review> {
     // Paying from the vault, the wallet's own balance doesn't matter; the vault's does.
     problems.push(...chain.problems.filter((p) => !vault || p.row !== null));
     if (vault) {
+      if (vault.exists) vaultVersion = vault.version;
       if (!vault.exists) problems.push({ row: null, message: "Create a vault first." });
       else if (!vault.isOwner) problems.push({ row: null, message: "This wallet does not own the vault." });
       else if (vault.balanceStroops < v.totalStroops) problems.push({ row: null, message: "Vault has " + vault.balance + " USDC; " + v.total + " needed." });
@@ -460,7 +471,7 @@ async function buildReview(owner: string): Promise<Review> {
       if (batches > 1) problems.push({ row: null, warning: true, message: batches + " approvals (" + VAULT.maxPaymentsPerCall + " rows each)." });
     }
   }
-  return { mode, sheetId: sel.sheetId, payments: v.payments, problems, total: v.total, canPay: problems.every((p) => p.warning || p.skipped) };
+  return { mode, sheetId: sel.sheetId, vaultVersion, payments: v.payments, problems, total: v.total, canPay: problems.every((p) => p.warning || p.skipped) };
 }
 
 /** Opens the review screen with placeholders while the rows are read and checked. */
@@ -527,7 +538,7 @@ async function payFromWallet(owner: string, r: Review, signal: AbortSignal): Pro
 }
 
 async function payFromVault(owner: string, r: Review, signal: AbortSignal): Promise<void> {
-  const batches = await buildVaultPayTxs(owner, r.payments);
+  const batches = await buildVaultPayTxs(owner, r.payments, r.sheetId, r.vaultVersion);
   const links: string[] = [];
   const notes = new Set<string>();
   let paid = 0;
@@ -590,6 +601,7 @@ $("refreshBtn").onclick = () => {
   void refreshVault();
 };
 $("createVaultBtn").onclick = createVault;
+$("updateVaultBtn").onclick = updateVault;
 $("depositBtn").onclick = () => openMove("deposit");
 $("withdrawBtn").onclick = () => openMove("withdraw");
 $("moveClose").onclick = () => panel().close();

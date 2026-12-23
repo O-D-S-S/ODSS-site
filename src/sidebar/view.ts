@@ -62,6 +62,7 @@ export const VIEW = `
       <div class="flex h-7 items-center justify-between">
         <h2 class="${HEADING}">Payroll vault</h2>
         <button id="createVaultBtn" class="${SMALL}" hidden>Create vault</button>
+        <button id="updateVaultBtn" class="${SMALL}" title="Adds protection against paying the same row twice. Your vault's address and balance stay the same." hidden>Update vault</button>
       </div>
       <div id="vaultLoading" aria-label="Loading">
         ${SMALL_LOADING}

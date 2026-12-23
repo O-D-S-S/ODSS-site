@@ -5,8 +5,9 @@ import { bytesToHex, CONFIG, errorText, fromStroops, horizon, normalizeAmount, s
 
 export const VAULT = {
   rpcUrl: "https://soroban-testnet.stellar.org",
-  // payroll-vault v1, uploaded to testnet (contracts/payroll-vault).
-  wasmHash: "bff6cc0a8df909d40d23781c2d75c358ce1fed209980f2b133fdca94c3998077",
+  // payroll-vault v2, uploaded to testnet (contracts/payroll-vault).
+  wasmHash: "aa0cc26df17845140f32b33987d79c1c8b03c5dab062736b181bbb7c329ffd6c",
+  version: 2, // what that code's version() returns; pay_once exists from 2 on
   saltLabel: "odss-payroll-vault", // the deploy salt is sha256 of this
   // Testnet USDC's Stellar Asset Contract (Circle's issuer GBBD47…LFLA5).
   tokenId: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
@@ -22,6 +23,7 @@ export type VaultBatch = BuiltTx & { payments: Payment[]; batch: number };
 
 export type VaultTx =
   | { kind: "create-vault"; source: string; vaultId: string }
+  | { kind: "vault-upgrade"; source: string; vaultId: string }
   | { kind: "vault-deposit"; source: string; vaultId: string; amount: string }
   | { kind: "vault-withdraw"; source: string; vaultId: string; amount: string }
   | { kind: "vault-pay"; source: string; vaultId: string; batch: string; payments: { destination: string; amount: string }[]; total: string };
@@ -73,6 +75,7 @@ export async function getVault(wallet: string): Promise<Vault> {
 const CONTRACT_ERRORS: Record<string, string> = {
   1: "no payments", 2: "too many payments in one call", 3: "an amount is not positive",
   4: "the vault balance is too low", 5: "no pending owner", 6: "a row pays the vault itself",
+  7: "a row was already paid from this vault in the last 20 hours, so nothing was sent",
 };
 
 function simErrorMessage(err: unknown): string {
@@ -101,13 +104,18 @@ async function prepare(wallet: string, op: Operation, account?: Account): Promis
 }
 
 /** Transaction that deploys the wallet's vault, owned by the wallet. */
-export function buildCreateVaultTx(wallet: string): Promise<BuiltTx> {
+export function buildCreateVaultTx(wallet: string, wasmHash: string = VAULT.wasmHash): Promise<BuiltTx> {
   return prepare(wallet, S.Operation.createCustomContract({
     address: new S.Address(wallet),
-    wasmHash: hexToBytes(VAULT.wasmHash),
+    wasmHash: hexToBytes(wasmHash),
     salt: saltBytes(),
     constructorArgs: [new S.Address(wallet).toScVal(), new S.Address(VAULT.tokenId).toScVal()],
   }));
+}
+
+/** Moves the wallet's own vault to the current ODSS code. Its address, owner and balance stay. */
+export function buildUpgradeVaultTx(wallet: string): Promise<BuiltTx> {
+  return prepare(wallet, new S.Contract(vaultIdFor(wallet)).call("upgrade", S.xdr.ScVal.scvBytes(hexToBytes(VAULT.wasmHash) as never)));
 }
 
 export async function buildDepositTx(wallet: string, amount: string): Promise<BuiltTx> {
@@ -131,8 +139,22 @@ function paymentsScVal(payments: Pick<Payment, "address" | "amount">[]): S.xdr.S
   ])));
 }
 
-/** Splits payments into pay() calls of at most 50 rows, one transaction each, with consecutive sequence numbers. */
-export async function buildVaultPayTxs(wallet: string, payments: Payment[]): Promise<VaultBatch[]> {
+/** Identifies one payment of one row, so the vault can refuse to pay it twice. */
+const rowId = (sheetId: number, p: Payment): Uint8Array => S.hash(utf8([sheetId, p.row, p.address, p.amount].join("|")) as never);
+
+function rowPaymentsScVal(sheetId: number, payments: Payment[]): S.xdr.ScVal {
+  return S.xdr.ScVal.scvVec(payments.map((p) => S.xdr.ScVal.scvMap([
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("amount"), val: i128(toStroops(p.amount)) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("id"), val: S.xdr.ScVal.scvBytes(rowId(sheetId, p) as never) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: new S.Address(p.address).toScVal() }),
+  ])));
+}
+
+/**
+ * Splits payments into calls of at most 50 rows, one transaction each, with consecutive sequence numbers.
+ * Vaults from version 2 on refuse a row they paid in the last 20 hours; older ones have only pay().
+ */
+export async function buildVaultPayTxs(wallet: string, payments: Payment[], sheetId: number, vaultVersion: number): Promise<VaultBatch[]> {
   if (!payments.length) throw new Error("nothing to pay");
   if (payments.length > VAULT.maxRows) throw new Error("at most " + VAULT.maxRows + " rows per vault payroll");
   const base = Math.floor(Date.now() / 1000) * 100;
@@ -142,7 +164,8 @@ export async function buildVaultPayTxs(wallet: string, payments: Payment[]): Pro
   for (let i = 0; i < payments.length; i += VAULT.maxPaymentsPerCall) {
     const chunk = payments.slice(i, i + VAULT.maxPaymentsPerCall);
     const batch = base + out.length;
-    const op = vault.call("pay", paymentsScVal(chunk), S.nativeToScVal(BigInt(batch), { type: "u64" }));
+    const id = S.nativeToScVal(BigInt(batch), { type: "u64" });
+    const op = vaultVersion >= 2 ? vault.call("pay_once", rowPaymentsScVal(sheetId, chunk), id) : vault.call("pay", paymentsScVal(chunk), id);
     out.push({ ...(await prepare(wallet, op, account)), payments: chunk, batch });
   }
   return out;
@@ -161,7 +184,7 @@ const textOf = (v: Loose): string =>
 
 /**
  * Decodes a vault transaction and refuses anything other than creating the signer's own vault from the ODSS Wasm,
- * or calling deposit, withdraw (to the signer only) or pay on the signer's own vault.
+ * or calling deposit, withdraw (to the signer only), pay, pay_once or upgrade (to the ODSS Wasm only) on the signer's own vault.
  */
 export function describeVaultTx(tx: S.Transaction): VaultTx {
   const op = tx.operations[0] as Loose;
@@ -199,7 +222,11 @@ export function describeVaultTx(tx: S.Transaction): VaultTx {
     if (args.length !== 2 || S.scValToNative(args[0]!) !== source) throw new Error("the withdrawal would not go to your own wallet");
     return { kind: "vault-withdraw", source, vaultId, amount: fromStroops(BigInt(S.scValToNative(args[1]!))) };
   }
-  if (name === "pay") {
+  if (name === "upgrade") {
+    if (args.length !== 1 || bytesToHex(S.scValToNative(args[0]!) as Uint8Array) !== VAULT.wasmHash) throw new Error("this is not the ODSS vault code");
+    return { kind: "vault-upgrade", source, vaultId };
+  }
+  if (name === "pay" || name === "pay_once") {
     if (args.length !== 2) throw new Error("unexpected pay call");
     const list = S.scValToNative(args[0]!) as { to: unknown; amount: bigint }[];
     const payments = list.map((p) => ({ destination: String(p.to), amount: fromStroops(BigInt(p.amount)) }));

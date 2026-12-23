@@ -163,7 +163,9 @@ export default function Privacy() {
       <p>
         Every transaction you approve is recorded on the Stellar blockchain. The paying address or vault, the receiving
         addresses, the amounts and the time are visible to anyone, permanently for as long as the network keeps them.
-        ODSS cannot hide, change or delete them. ODSS never writes names to the blockchain, but someone who knows which
+        Payments
+        from a vault also record a code made from the sheet's ID number and the row's number, address and amount, which lets
+        the vault refuse to pay the same row twice within 20 hours. ODSS cannot hide, change or delete any of this. ODSS never writes names to the blockchain, but someone who knows which
         address belongs to a person can see the payments to it.
       </p>
 

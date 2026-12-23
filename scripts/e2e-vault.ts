@@ -64,7 +64,7 @@ let vault = await ownVault(owner.publicKey());
 assert.equal(vault.id, expectedId);
 assert.equal(vault.owner, owner.publicKey());
 assert.equal(vault.isOwner, true);
-assert.equal(vault.version, 1);
+assert.equal(vault.version, V.VAULT.version);
 assert.equal(vault.balance, "0");
 step(`created; on chain: owner = the wallet, version ${vault.version}, balance ${vault.balance}`);
 
@@ -92,7 +92,7 @@ const chk = await ODSS.checkOnChain(owner.publicKey(), v.payments, usdc);
 // The payer-balance check is about the wallet; the vault's own balance is checked by the sidebar.
 assert.deepEqual(chk.problems.filter((p) => p.row !== null), []);
 const before = await Promise.all(staff.map((s) => ODSS.getWalletBalances(s.publicKey)));
-const txs = await V.buildVaultPayTxs(owner.publicKey(), v.payments);
+const txs = await V.buildVaultPayTxs(owner.publicKey(), v.payments, 0, vault.version);
 assert.deepEqual(txs.map((t) => t.payments.length), [50, 10]);
 for (const t of txs) {
   const d = V.describeVaultTx(ODSS.parseTx(t.xdr));
@@ -109,6 +109,9 @@ const after = await Promise.all(staff.map((s) => ODSS.getWalletBalances(s.public
 staff.forEach((_, i) => assert.equal(ODSS.toStroops(after[i]!.usdc!) - ODSS.toStroops(before[i]!.usdc!), ODSS.toStroops(per) * 30n));
 vault = await ownVault(owner.publicKey());
 assert.equal(vault.balance, "110");
+await assert.rejects(V.buildVaultPayTxs(owner.publicKey(), v.payments, 0, vault.version), /already paid/);
+await assert.rejects(V.buildVaultPayTxs(owner.publicKey(), v.payments.slice(55, 56), 0, vault.version), /already paid/);
+step("paying the same rows again is refused, also one row on its own");
 step(`each staff wallet got 30 × ${per} USDC; vault balance now ${vault.balance}`);
 
 // 5. The owner takes 10 USDC back out.
@@ -126,7 +129,7 @@ step("withdrew 10 USDC to the owner's wallet; withdrawing more than the balance 
 
 // 6. Refusals.
 // a) Over the vault balance: simulation fails, nothing to sign.
-await assert.rejects(V.buildVaultPayTxs(owner.publicKey(), [{ row: 2, name: "", address: staff[0]!.publicKey, amount: "500" }]), /balance is too low/);
+await assert.rejects(V.buildVaultPayTxs(owner.publicKey(), [{ row: 2, name: "", address: staff[0]!.publicKey, amount: "500" }], 0, vault.version), /balance is too low/);
 // b) Someone else cannot pay from this vault: their own "vault" is a different address, and
 //    a hand-made call on this vault fails the owner check.
 const stranger = StellarSdk.Keypair.random();
@@ -141,5 +144,19 @@ assert.ok(StellarSdk.rpc.Api.isSimulationError(sim), "a stranger's withdraw must
 // c) The sidebar refuses a call aimed at someone else's vault.
 assert.throws(() => V.describeVaultTx(ODSS.parseTx(sneaky.toXDR())), /not your ODSS vault/);
 step("refused: paying over the balance, a stranger withdrawing, signing a call on another wallet's vault");
+
+// 7. A version 1 vault upgrades in place, signed by its owner.
+const V1_HASH = "bff6cc0a8df909d40d23781c2d75c358ce1fed209980f2b133fdca94c3998077";
+const early = StellarSdk.Keypair.random();
+await friendbot(early.publicKey());
+await signAndSend(await V.buildCreateVaultTx(early.publicKey(), V1_HASH), early);
+const old = await ownVault(early.publicKey());
+assert.equal(old.version, 1);
+const upgrade = await V.buildUpgradeVaultTx(early.publicKey());
+assert.equal(V.describeVaultTx(ODSS.parseTx(upgrade.xdr)).kind, "vault-upgrade");
+await signAndSend(upgrade, early);
+const updated = await ownVault(early.publicKey());
+assert.deepEqual([updated.id, updated.owner, updated.version], [old.id, early.publicKey(), V.VAULT.version]);
+step("a version 1 vault was upgraded in place by its owner");
 
 console.log(`\nAll vault checks passed. Vault ${vault.id}`);
