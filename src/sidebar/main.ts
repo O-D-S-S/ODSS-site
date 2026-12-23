@@ -8,7 +8,7 @@ import { UPDATED } from "../shared/legal.ts";
 import { buildCreateVaultTx, buildDepositTx, buildUpgradeVaultTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
-import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
+import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, NEXT_ICON, paymentRow, PREVIOUS_ICON, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
 
 const NET = CONFIG.network;
 
@@ -138,13 +138,28 @@ function clearReview(): void {
   updateButtons();
 }
 
+// ---------- wallet and vault cards ----------
+
+let card: Mode = "wallet"; // the card in view
+function showCard(which: Mode): void {
+  card = which;
+  $("cards").dataset.card = which;
+  $("walletCard").inert = which !== "wallet";
+  $("vaultCard").inert = which !== "vault";
+  const label = which === "wallet" ? "Show payroll vault" : "Show wallet";
+  $("cardBtn").innerHTML = which === "wallet" ? NEXT_ICON : PREVIOUS_ICON;
+  $("cardBtn").title = label;
+  $("cardBtn").ariaLabel = label;
+}
+
 // ---------- wallet ----------
 
 function showWallet(): void {
   show("walletLoading", false);
   show("noWallet", !wallet);
   show("hasWallet", !!wallet);
-  show("vaultSection", !!wallet);
+  show("moveButtons", !!wallet);
+  showCard("wallet");
   show("walletTools", !!wallet);
   $("walletAddr").textContent = wallet ? shortAddress(wallet) : "";
   $("walletAddr").title = wallet ?? "";
@@ -287,14 +302,14 @@ const disconnect = () => run(forgetWallet);
 async function refreshVault(pickDefault = false): Promise<void> {
   const address = wallet;
   if (!address) return;
-  for (const id of ["createVaultBtn", "updateVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
+  for (const id of ["noVault", "updateVaultBtn", "vaultHas", "vaultNote"]) show(id, false);
   show("vaultLoading", true);
   vaultUsdc = undefined;
   try {
     const v = await getVault(address);
     if (address !== wallet) return;
     show("vaultLoading", false);
-    if (!v.exists) show("createVaultBtn", true);
+    if (!v.exists) show("noVault", true);
     else if (!v.isOwner) {
       $("vaultNote").textContent = "Vault owned by " + shortAddress(v.owner) + ".";
       show("vaultNote", true);
@@ -342,6 +357,7 @@ async function sendVaultTx(owner: string, built: BuiltTx, kind: VaultTx["kind"],
 
 const createVault = () => run(async (signal) => {
   if (!wallet) return;
+  clearReview();
   working("Preparing…");
   await sendVaultTx(wallet, await buildCreateVaultTx(wallet), "create-vault", "your new vault", signal);
   msg("Vault created.", "ok");
@@ -350,6 +366,7 @@ const createVault = () => run(async (signal) => {
 
 const updateVault = () => run(async (signal) => {
   if (!wallet) return;
+  clearReview(); // a review is tied to the vault version it was made with
   working("Preparing…");
   await sendVaultTx(wallet, await buildUpgradeVaultTx(wallet), "vault-upgrade", "the vault update", signal);
   msg("Vault updated.", "ok");
@@ -370,6 +387,7 @@ const available = () => (move === "deposit" ? walletUsdc : vaultUsdc);
 
 function openMove(which: Move): void {
   if (isRunning()) return;
+  if (vaultUsdc === undefined) return showCard("vault"); // it says why: loading, no vault yet, or not available
   if (which !== move) input("moveAmt").value = "";
   move = which;
   const text = MOVES[which];
@@ -623,6 +641,7 @@ $("refreshBtn").onclick = () => {
 };
 $("createVaultBtn").onclick = createVault;
 $("updateVaultBtn").onclick = updateVault;
+$("cardBtn").onclick = () => showCard(card === "wallet" ? "vault" : "wallet");
 $("depositBtn").onclick = () => openMove("deposit");
 $("withdrawBtn").onclick = () => openMove("withdraw");
 $("moveClose").onclick = () => panel().close();
