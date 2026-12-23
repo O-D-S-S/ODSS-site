@@ -4,8 +4,6 @@ const icon = (paths: string) =>
 
 export const COPY_ICON = icon('<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>');
 export const DONE_ICON = icon('<path d="m3 8.5 3.2 3.2L13 5"/>');
-export const NEXT_ICON = icon('<path d="M3 8h10M9 4l4 4-4 4"/>');
-export const PREVIOUS_ICON = icon('<path d="M13 8H3M7 4 3 8l4 4"/>');
 
 const BUTTON = "h-[34px] rounded-md border px-3 text-[13px] leading-none font-medium";
 const PLAIN = `${BUTTON} border-edge bg-white enabled:hover:bg-soft`;
@@ -25,6 +23,11 @@ export const SMALL_LOADING = bar("my-0.5 h-3 w-24");
 
 const tool = (id: string, label: string, paths: string) =>
   `<button id="${id}" class="grid size-7 place-items-center rounded-md enabled:hover:bg-soft" title="${label}" aria-label="${label}">${icon(paths)}</button>`;
+
+const arrow = (id: string, label: string, paths: string) =>
+  `<button id="${id}" class="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-md hover:bg-white/15" title="${label}" aria-label="${label}">${icon(paths)}</button>`;
+const dot = (id: string, label: string) =>
+  `<button id="${id}" class="group grid size-5 place-items-center" title="${label}" aria-label="${label}"><span class="size-2 rounded-full border border-ink group-aria-[current=true]:bg-ink"></span></button>`;
 
 const moveButton = (id: string, label: string, paths: string) =>
   `<button id="${id}" class="group flex w-16 flex-col items-center gap-1 rounded-md text-xs font-medium"><span class="grid size-10 place-items-center rounded-full border border-edge group-enabled:group-hover:bg-soft">${icon(paths)}</span>${label}</button>`;
@@ -51,10 +54,11 @@ export const VIEW = `
       <button id="connectBtn" class="${PRIMARY}">Connect wallet</button>
       <p class="${SUB}">Scan with a phone wallet on Testnet.</p>
     </div>
-    <div id="hasWallet" class="relative" hidden>
-      <div class="grid *:[grid-area:1/1]">
-        <div id="walletCard" class="${CARD} inert:invisible [&_.mark]:stroke-ink">
+    <div id="hasWallet" hidden>
+      <div id="cards" class="grid w-[calc(200%+14px)] grid-cols-2 gap-3.5 transition-transform duration-300 ease-out motion-reduce:transition-none data-[card=vault]:translate-x-[calc(-50%-7px)]">
+        <div id="walletCard" class="${CARD} relative [&_.mark]:stroke-ink">
           <h2 class="${HEADING} mb-1">Wallet</h2>
+          ${arrow("walletArrow", "Show payroll vault", '<path d="M3 8h10M9 4l4 4-4 4"/>')}
           <div class="flex h-6 items-center gap-1">
             <span id="walletAddr" class="font-mono text-xs"></span>
             <button id="copyBtn" class="grid size-6 place-items-center rounded-md hover:bg-white/15" title="Copy address" aria-label="Copy wallet address">${COPY_ICON}</button>
@@ -63,8 +67,9 @@ export const VIEW = `
           <div id="usdcBal" class="${BIG}">${AMOUNT_LOADING}</div>
           <div id="xlmBal" class="${SUB}">${SMALL_LOADING}</div>
         </div>
-        <div id="vaultCard" class="${CARD} inert:invisible" inert>
+        <div id="vaultCard" class="${CARD} relative" inert>
           <h2 class="${HEADING} mb-1">Payroll vault</h2>
+          ${arrow("vaultArrow", "Show wallet", '<path d="M13 8H3M7 4 3 8l4 4"/>')}
           <div id="vaultLoading" aria-label="Loading">
             <div class="flex h-6 items-center">${SMALL_LOADING}</div>
             <div class="${BIG}">${AMOUNT_LOADING}</div>
@@ -81,7 +86,7 @@ export const VIEW = `
           <div id="vaultNote" class="text-xs" hidden></div>
         </div>
       </div>
-      <button id="cardBtn" class="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-md text-white hover:bg-white/15"></button>
+      <div class="mt-2 -mb-2 flex justify-center">${dot("walletDot", "Wallet card")}${dot("vaultDot", "Payroll vault card")}</div>
     </div>
   </section>
 

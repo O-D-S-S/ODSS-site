@@ -8,7 +8,7 @@ import { UPDATED } from "../shared/legal.ts";
 import { buildCreateVaultTx, buildDepositTx, buildUpgradeVaultTx, buildVaultPayTxs, buildWithdrawTx, describeVaultTx, getVault, submitSoroban, VAULT, type VaultTx } from "../shared/vault.ts";
 import { COIN } from "./coins.ts";
 import { sheet, type Selection } from "./sheet.ts";
-import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, NEXT_ICON, paymentRow, PREVIOUS_ICON, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
+import { AMOUNT_LOADING, COPY_ICON, DONE_ICON, paymentRow, problemItem, REVIEW_LOADING, SMALL_LOADING, toast, totalRow, VIEW, type MessageKind } from "./view.ts";
 
 const NET = CONFIG.network;
 
@@ -140,15 +140,13 @@ function clearReview(): void {
 
 // ---------- wallet and vault cards ----------
 
-let card: Mode = "wallet"; // the card in view; the other one is inert, which also hides it
+const bothCards = matchMedia("(width > 500px)"); // only in Excel: its pane.css then shows the cards next to each other
 function showCard(which: Mode): void {
-  card = which;
-  $("walletCard").inert = which !== "wallet";
-  $("vaultCard").inert = which !== "vault";
-  const label = which === "wallet" ? "Show payroll vault" : "Show wallet";
-  $("cardBtn").innerHTML = which === "wallet" ? NEXT_ICON : PREVIOUS_ICON;
-  $("cardBtn").title = label;
-  $("cardBtn").ariaLabel = label;
+  $("cards").dataset.card = which;
+  for (const name of ["wallet", "vault"] as const) {
+    $(name + "Card").inert = name !== which && !bothCards.matches; // the other card can't be used until it is slid in
+    $(name + "Dot").ariaCurrent = String(name === which);
+  }
 }
 
 // ---------- wallet ----------
@@ -640,7 +638,18 @@ $("refreshBtn").onclick = () => {
 };
 $("createVaultBtn").onclick = createVault;
 $("updateVaultBtn").onclick = updateVault;
-$("cardBtn").onclick = () => showCard(card === "wallet" ? "vault" : "wallet");
+for (const [from, to] of [["wallet", "vault"], ["vault", "wallet"]] as const) {
+  $(from + "Dot").onclick = () => showCard(from);
+  $(from + "Arrow").onclick = () => {
+    showCard(to);
+    $(to + "Arrow").focus({ preventScroll: true });
+  };
+}
+bothCards.onchange = () => showCard("wallet");
+$("cards").onclick = (e) => {
+  // An inert card passes its clicks to the row: in a wide pane, clicking the card beside this one slides it in.
+  if (e.target === $("cards") && !bothCards.matches) showCard($("cards").dataset.card === "wallet" ? "vault" : "wallet");
+};
 $("depositBtn").onclick = () => openMove("deposit");
 $("withdrawBtn").onclick = () => openMove("withdraw");
 $("moveClose").onclick = () => panel().close();

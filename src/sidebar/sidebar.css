@@ -16,6 +16,7 @@
 @layer base {
   html, body { height: 100%; }
   body { @apply bg-white font-sans text-[13px]/[1.45] text-ink antialiased; }
+  #app { overflow-x: clip; } /* the wallet and vault cards slide past the pane's own edge */
   a { @apply underline underline-offset-2; }
   button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-40; }
 }
